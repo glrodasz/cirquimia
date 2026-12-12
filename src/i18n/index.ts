@@ -334,6 +334,18 @@ const es = {
     fold: 'Minimizar',
     unfold: 'Mostrar círculos',
   },
+  letters: {
+    title: 'Letras y números',
+    draw: (c: string) => (c >= '0' && c <= '9' ? `Escribe el ${c}` : `Escribe la ${c}`),
+    cast: (c: string, mouse: boolean) =>
+      `${c >= '0' && c <= '9' ? '¡Lánzalo!' : '¡Lánzala!'} ${mouse ? 'Haz clic en el muñeco' : 'Toca al muñeco'}`,
+    good: '¡Muy bien!',
+    allDone: '¡Lo lograste! De la A al 9',
+    unfold: 'Mostrar letras',
+    cap: 'Letras',
+    aria: 'Práctica de letras para niños (un toque vuelve al entrenamiento)',
+    started: 'Práctica de letras',
+  },
   device: {
     touch: 'También en tu móvil: cirquimia.pages.dev',
     portrait: 'Cirquimia se juega mejor en vertical',
@@ -713,6 +725,17 @@ const en: Strings = {
     reset: 'Start over',
     fold: 'Minimise',
     unfold: 'Show circles',
+  },
+  letters: {
+    title: 'Letters and numbers',
+    draw: (c) => (c >= '0' && c <= '9' ? `Write the number ${c}` : `Write the letter ${c}`),
+    cast: (_c, mouse) => `Throw it! ${mouse ? 'Click the scarecrow' : 'Tap the scarecrow'}`,
+    good: 'Well done!',
+    allDone: 'You did it! From A to 9',
+    unfold: 'Show letters',
+    cap: 'Letters',
+    aria: 'Letter practice for kids (a tap goes back to training)',
+    started: 'Letter practice',
   },
   device: {
     touch: 'Also on your phone: cirquimia.pages.dev',

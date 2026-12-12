@@ -18,6 +18,8 @@ const FIRST_MATCH: Saved = { mode: 'duel', rivals: 1, difficulty: 'facil' };
  */
 const SPOT_STORE = 'cirquimia.hudspot';
 const SPOT_MS = 5000;
+/** The kids' letter practice is not a mode of its own: it opens by holding the Training button this long. */
+export const KIDS_HOLD_MS = 3000;
 
 function spotState(): string | null {
   try {
@@ -44,8 +46,10 @@ export interface MatchControls {
   /** Rivals in a duel (1–4); training and the horde keep it for the next duel. */
   readonly rivals: number;
   readonly difficulty: Difficulty;
-  /** Sets the mode (and, for a duel, its rivals and level) without restarting. */
-  set(mode: Mode, rivals?: number, difficulty?: Difficulty): void;
+  /** Training is the kids' letter practice (letters and numbers instead of alchemy circles). */
+  readonly kids: boolean;
+  /** Sets the mode (and, for a duel, its rivals and level; for training, the kids' letter practice) without restarting. */
+  set(mode: Mode, rivals?: number, difficulty?: Difficulty, kids?: boolean): void;
   /** Starts a fresh match, on a new meadow, with the current settings. */
   restart(): void;
 }
@@ -59,6 +63,8 @@ interface Saved {
   battle?: Battle;
   rivals?: number;
   difficulty?: Difficulty;
+  /** Training was the kids' letter practice. */
+  kids?: boolean;
 }
 
 /** The saved mode, before the HUD mounts (the first meadow depends on it). */
@@ -77,7 +83,7 @@ function load(): Saved {
     const rivals = old.rivals && old.rivals >= 1 && old.rivals <= MAX_RIVALS ? old.rivals : FIRST_MATCH.rivals;
     const difficulty = old.difficulty && LEVELS.includes(old.difficulty) ? old.difficulty : FIRST_MATCH.difficulty;
     const battle: Battle = old.battle === 'horde' || old.battle === 'duel' ? old.battle : mode === 'horde' ? 'horde' : 'duel';
-    return { mode, battle, rivals, difficulty };
+    return { mode, battle, rivals, difficulty, kids: mode === 'training' && old.kids === true };
   } catch {
     return FIRST_MATCH;
   }
@@ -136,7 +142,7 @@ export function firstRealMatchEnded(): boolean {
  */
 export function mountMatchControls(match: MatchControls) {
   const saved = load();
-  match.set(saved.mode ?? 'duel', saved.rivals, saved.difficulty);
+  match.set(saved.mode ?? 'duel', saved.rivals, saved.difficulty, saved.kids);
 
   const box = document.createElement('div');
   box.id = 'match';
@@ -181,12 +187,16 @@ export function mountMatchControls(match: MatchControls) {
     const training = match.mode === 'training';
     trainBtn.classList.toggle('on', training);
     trainBtn.setAttribute('aria-pressed', String(training));
+    // The letter practice says so on the button; a plain tap there goes back to the usual training.
+    trainBtn.classList.toggle('kids', match.kids);
+    trainBtn.querySelector('.cap')!.textContent = match.kids ? t.letters.cap : t.match.train;
+    trainBtn.setAttribute('aria-label', match.kids ? t.letters.aria : t.match.trainAria);
     if (!training) battle = match.mode as Battle;
     battleBtn.hidden = !training;
     newBtn.hidden = training;
     if (pickerOpen && training) closePicker(false);
     battleBtn.innerHTML = `${battle === 'horde' ? hordeIcon() : rivalsIcon(match.rivals)}<span class="cap">${t.match.toBattle}</span>`;
-    save({ mode: match.mode, battle, rivals: match.rivals, difficulty: match.difficulty });
+    save({ mode: match.mode, battle, rivals: match.rivals, difficulty: match.difficulty, kids: match.kids });
     fit();
   };
 
@@ -225,7 +235,9 @@ export function mountMatchControls(match: MatchControls) {
     toastTimer = window.setTimeout(() => toast.classList.remove('show'), ms);
   };
   const summary = () =>
-    match.mode === 'training'
+    match.kids
+      ? t.letters.started
+      : match.mode === 'training'
       ? t.match.restarted(0, '')
       : match.mode === 'horde'
         ? t.match.hordeStarted
@@ -236,10 +248,10 @@ export function mountMatchControls(match: MatchControls) {
     say(summary());
   };
   /** Sets the mode, starts a fresh match on a new meadow and closes whatever card was open. */
-  const start = (mode: Mode, rivals: number | undefined, level: Difficulty | undefined, from: HTMLElement) => {
+  const start = (mode: Mode, rivals: number | undefined, level: Difficulty | undefined, from: HTMLElement, kids = false) => {
     closeEnd();
     closePicker(false);
-    match.set(mode, rivals, level);
+    match.set(mode, rivals, level, kids);
     match.restart();
     restarted(from === pickerCard ? newBtn : from);
   };
@@ -355,7 +367,30 @@ export function mountMatchControls(match: MatchControls) {
     b.addEventListener('click', () => start(b.dataset.play as Mode, pickRivals, pickLevel, pickerCard));
   }
 
-  trainBtn.addEventListener('click', () => start('training', undefined, undefined, trainBtn));
+  // Held for three seconds, Training opens the kids' letter practice instead (a line fills under the button meanwhile).
+  let holdTimer = 0;
+  let heldLong = false;
+  const release = () => {
+    clearTimeout(holdTimer);
+    trainBtn.classList.remove('holding');
+  };
+  trainBtn.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    heldLong = false;
+    release();
+    trainBtn.classList.add('holding');
+    holdTimer = window.setTimeout(() => {
+      heldLong = true;
+      release();
+      start('training', undefined, undefined, trainBtn, true);
+    }, KIDS_HOLD_MS);
+  });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) trainBtn.addEventListener(type, release);
+  trainBtn.addEventListener('click', () => {
+    // The click that ends a long press already started the letter practice.
+    if (heldLong) heldLong = false;
+    else start('training', undefined, undefined, trainBtn);
+  });
   newBtn.addEventListener('click', () => (pickerOpen ? closePicker() : openPicker()));
 
   render();

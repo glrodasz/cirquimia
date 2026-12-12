@@ -15,8 +15,8 @@ import { tiltShiftShader } from './tiltShift';
 import { mergedInHand, recognize, type Point, type ShapeKind } from './gestures';
 import { PointerRouter, type GestureEvent } from './pointer';
 import { Ink } from './ink';
-import { Spells } from './spells';
-import { Combat, HERO_INK, showHitMe, type Difficulty } from './combat';
+import { Spells, type Element as Strike } from './spells';
+import { Combat, HERO_INK, letterPractice, showHitMe, type Difficulty } from './combat';
 import { Reticle } from './aim';
 import { dummyOf, spawnOf, type Kind } from './generator';
 import { GLADE } from './look';
@@ -29,6 +29,8 @@ import { mountKeysHint } from './keysHint';
 import { FpsGuard, SETTINGS, TIERS, classify, parseTier, readSignals, type Reason, type Tier } from './quality';
 import { mountPad } from './pad';
 import { Guides } from './guides';
+import { Letters } from './letters';
+import { glyphPath } from './letterShapes';
 import { mountLeaderboard } from './leaderboard/ui';
 import { Runs } from './leaderboard/client';
 import { chime, fizzle, inkSound, sound } from './audio';
@@ -224,6 +226,8 @@ if (DEV) mountVersionBadge();
 // Training and New game (Duel or Horde) live in the HUD, top left; every new match is a new meadow.
 // The duel's rivals are remembered while training or in the horde, for the next duel.
 let duelRivals = 1;
+/** Training is the kids' letter practice: letters and numbers to write instead of alchemy circles. */
+let kids = false;
 const matchHud = mountMatchControls({
   get mode(): Mode {
     return combat.mode === 'horde' ? 'horde' : combat.training ? 'training' : 'duel';
@@ -234,10 +238,14 @@ const matchHud = mountMatchControls({
   get difficulty() {
     return combat.difficulty;
   },
-  set: (mode: Mode, rivals?: number, level?: Difficulty) => {
+  get kids() {
+    return kids;
+  },
+  set: (mode: Mode, rivals?: number, level?: Difficulty, letters = false) => {
     // The tutorial's own match is always the one-rival duel it was written for.
     if (!tutorial.done) mode = 'duel';
     if (rivals) duelRivals = rivals;
+    kids = mode === 'training' && letters;
     spells.clear();
     combat.configure(mode === 'horde' ? 'horde' : 'duel', mode === 'training' ? 0 : duelRivals, level ?? combat.difficulty);
   },
@@ -314,7 +322,7 @@ function nearestSource(element: 'fire' | 'water'): THREE.Vector3 | null {
 }
 // Training also lays one symbol at a time on the meadow to trace, so the shapes become second nature (src/guides.ts).
 const guides = new Guides({
-  training: () => combat.training,
+  training: () => combat.training && !kids,
   covered: () => help.open || dev.open || board.open || matchHud.picking || combat.over || tutorial.showing,
   toScreen: (p, lift) => toScreen(p, lift),
   hero: () => hero.root.position,
@@ -328,6 +336,33 @@ const guides = new Guides({
   selected: () => held,
   drawing: () => router.isDrawing,
 });
+
+// The kids' practice (Training held for three seconds): the same meadow and scarecrow, with letters and numbers to
+// write instead of circles (src/letters.ts). The scarecrow has no health bar there and pops the letter that hits it.
+const letters = new Letters({
+  active: () => combat.training && kids,
+  covered: () => help.open || dev.open || board.open || matchHud.picking || combat.over || tutorial.showing,
+  toScreen: (p, lift) => toScreen(p, lift),
+  hero: () => hero.root.position,
+  home: () => {
+    const [x, z] = spawnOf(world.playArea);
+    return new THREE.Vector3(x, heightAt(x, z), z);
+  },
+  dummy: () => combat.dummy(),
+  hitMe: (on) => showHitMe(on),
+  drawing: () => router.isDrawing,
+  wipe: (good) => ink.release(good),
+  drop: () => holdLetter(false),
+});
+/** A letter is in hand (or was thrown or dropped): its sketch over the alchemist's head, like any symbol. */
+function holdLetter(on: boolean) {
+  document.body.classList.toggle('aiming', on);
+  if (on && letters.held) combat.stored({ path: glyphPath(letters.held, 40) }, true);
+  else combat.dropped();
+}
+// Each letter is thrown as a different strike, so there is always something new to see.
+const LETTER_STRIKES: Strike[] = ['earth', 'fire', 'water', 'columns', 'blast', 'fireStar', 'waterStar'];
+let lettersThrown = 0;
 
 // Miniature look: the classic two-pass tilt-shift blur, focused on the alchemist's row.
 // Scene (MSAA, linear HDR) -> horizontal blur -> vertical blur straight to the canvas, which also tone maps.
@@ -571,6 +606,17 @@ function tapAt(clientX: number, clientY: number) {
     hit.copy(lesson);
     hero.setTarget(hero.root.position); // and the alchemist stays put inside its wall
   }
+  if (letters.held) {
+    // A letter always flies at the scarecrow, wherever the tap lands: a child's throw never misses.
+    const target = combat.dummy() ?? hit;
+    hero.setTarget(hero.root.position);
+    hero.face(target);
+    hero.cast();
+    combat.cast(target, LETTER_STRIKES[lettersThrown++ % LETTER_STRIKES.length], true);
+    letters.cast();
+    holdLetter(false);
+    return;
+  }
   if (held) {
     if (!lesson) {
       if (snapToTarget(clientX, clientY, snapAhead)) hit.copy(snapAhead);
@@ -668,7 +714,35 @@ function onGesture(g: GestureEvent) {
   }
 }
 
+/** A stroke of the kids' letter practice: kept on screen until the letter is whole, then the letter is in hand. */
+function finishLetterStroke(stroke: Point[], tapLike: boolean) {
+  // A slipped tap is a tap (walk, or throw the letter in hand), unless a letter is half written: then it is a short stroke.
+  if (letters.held || (tapLike && !letters.writing)) {
+    ink.end(null);
+    if (tapLike || letters.held) tapAt(stroke[0].x, stroke[0].y);
+    return;
+  }
+  const result = letters.stroke(stroke);
+  if (result === 'ignored') {
+    ink.end(null);
+    return;
+  }
+  ink.keep();
+  if (result === 'done') {
+    ink.release(true);
+    chime('square');
+    holdLetter(true);
+  } else if (result === 'wiped') {
+    ink.release(false);
+    fizzle();
+  }
+}
+
 function finishStroke(stroke: Point[], tapLike: boolean) {
+  if (letters.active) {
+    finishLetterStroke(stroke, tapLike);
+    return;
+  }
   const shape = recognize(stroke);
   if (!tutorial.drawn(shape?.kind ?? null)) {
     ink.end(null);
@@ -909,6 +983,9 @@ renderer.setAnimationLoop((time) => {
     combat.update(dt);
   }
   guides.update(dt);
+  letters.update(dt);
+  ink.hints = !letters.active;
+  letterPractice(letters.active ? () => letters.thrown : null);
   matchTimer.update();
   hudFade.update();
   aimReticle(dt);

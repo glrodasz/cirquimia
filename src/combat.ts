@@ -122,6 +122,8 @@ class Fighter<B extends Body = Body> {
   readonly prev = new THREE.Vector3();
   /** Its bar and symbol stay hidden (a golem still rising out of the ground). */
   veiled = false;
+  /** No health bar at all (the letter practice's scarecrow). */
+  protected barless = false;
 
   /** Ring at the feet in the fighter's ink, shown while standing in a rune circle (strikes are boosted). */
   private readonly aura: THREE.Mesh;
@@ -152,10 +154,10 @@ class Fighter<B extends Body = Body> {
 
   /** Traces `shape` over the head in `seconds`; it lingers a moment once finished, then fades away. */
   /** Traces `shape` over the head; a kept sketch stays up (the symbol is still in hand) instead of fading. */
-  drawSketch(shape: Sketch, seconds: number, keep = false) {
+  drawSketch(shape: Sketch | { path: string }, seconds: number, keep = false) {
     if (this.down) return;
     this.sketch.classList.toggle('held', keep);
-    this.sketchPath.setAttribute('d', SKETCH_PATH[shape]);
+    this.sketchPath.setAttribute('d', typeof shape === 'string' ? SKETCH_PATH[shape] : shape.path);
     this.sketch.style.setProperty('--draw', `${seconds}s`);
     this.sketch.style.display = '';
     this.sketch.classList.remove('drawing');
@@ -276,7 +278,7 @@ class Fighter<B extends Body = Body> {
   update(camera: THREE.Camera) {
     this.fill.style.transform = `scaleX(${this.hp / this.maxHp})`;
     const visible = this.screen(camera) && !this.veiled;
-    this.bar.hidden = !visible;
+    this.bar.hidden = !visible || this.barless;
     this.bar.classList.toggle('gone', this.down);
     if (visible) {
       this.bar.style.transform = `translate(${projected.x}px, ${projected.y}px)`;
@@ -579,6 +581,14 @@ let hitMeOn = true;
 export function showHitMe(on: boolean) {
   hitMeOn = on;
 }
+/**
+ * The kids' letter practice: the scarecrow has no health bar and never falls, and a hit pops the letter thrown at it
+ * instead of its damage. Null outside that practice.
+ */
+let letterThrown: (() => string) | null = null;
+export function letterPractice(thrown: (() => string) | null) {
+  letterThrown = thrown;
+}
 
 /** A training scarecrow: never moves or strikes back, shows the damage of every hit, and tips over at zero. */
 class Dummy extends Fighter<Scarecrow> {
@@ -597,14 +607,21 @@ class Dummy extends Fighter<Scarecrow> {
 
   strike(amount: number, element: Element, camera: THREE.Camera, boosted: boolean, from: THREE.Vector3 | undefined) {
     if (this.down) return;
+    if (letterThrown) this.hp = this.maxHp; // it stands for as many letters as the child likes
     this.body.flash(from);
     this.hit(amount, element, camera, boosted);
     this.label.dim();
   }
 
+  protected popNumber(text: string, color: string, camera: THREE.Camera, size = 1) {
+    const letter = letterThrown?.();
+    super.popNumber(letter ?? text, color, camera, letter ? 2.2 : size);
+  }
+
   tick(dt: number, camera: THREE.Camera) {
     this.body.update(dt);
     if (this.down) this.downFor += dt;
+    this.barless = letterThrown !== null;
     this.update(camera);
     const visible = !this.down && this.screen(camera, DUMMY_HEAD) && hitMeOn;
     this.label.place(projected.x, projected.y - ARROW_GAP, visible);
@@ -799,7 +816,7 @@ export class Combat {
   }
 
   /** The player finished a stroke and stored `shape`: it shows over the alchemist's head for everyone to read, and stays while held. */
-  stored(shape: Sketch, held: boolean) {
+  stored(shape: Sketch | { path: string }, held: boolean) {
     this.hero.drawSketch(shape, HERO_SKETCH, held);
     this.heroArmed = held;
   }
