@@ -184,3 +184,12 @@ export function soundIcon(on: boolean) {
         : '<path class="red" d="M15 8.4L16.3 7.1L18.6 9.4L20.9 7.1L22.2 8.4L19.9 10.7L22.2 13L20.9 14.3L18.6 12L16.3 14.3L15 13L17.3 10.7Z"/>'),
   );
 }
+
+/** The kids' letter practice: a capital A beside a small b and c, like the first page of a primer. */
+export function lettersIcon() {
+  return box(
+    '<text class="ink" x="8.2" y="19" text-anchor="middle" font-family="Georgia, \'Times New Roman\', serif" font-weight="700" font-size="19">A</text>' +
+      '<text class="red" x="18.6" y="12" text-anchor="middle" font-family="Georgia, \'Times New Roman\', serif" font-weight="700" font-size="10.5">b</text>' +
+      '<text class="ink" x="18.6" y="20.6" text-anchor="middle" font-family="Georgia, \'Times New Roman\', serif" font-weight="700" font-size="10.5">c</text>',
+  );
+}

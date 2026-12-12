@@ -7,7 +7,7 @@ import { hasKeyboard } from './keys';
 import { LETTERS, glyphOf, matchesLetter } from './letterShapes';
 import { Popover } from './popover';
 
-const NEXT_AFTER = 1.1; // s the "well done" bubble stays before the next letter
+const NEXT_AFTER = 2.3; // s the "well done" bubble stays (the letter's animal is on screen) before the next letter
 const ALL_AFTER = 2.8; // s the "all done" bubble stays after the 9, before starting over at the A
 const PACE = 0.032; // s the hand takes per box unit of the letter
 const HOLD = 0.8; // s the traced ink stays before it fades
@@ -62,8 +62,6 @@ export class Letters {
   private idle = 0;
   /** The finished letter waiting in hand. */
   private inHand: string | null = null;
-  /** The letter last thrown: what pops out of the scarecrow when it lands. */
-  private last = '';
   private praise = 0;
   private praiseAll = false;
   private readonly done = new Set<string>();
@@ -141,11 +139,6 @@ export class Letters {
     return this.inHand;
   }
 
-  /** The letter thrown last (what a hit pops out of the scarecrow). */
-  get thrown() {
-    return this.last;
-  }
-
   /** Part of a letter is on screen, waiting for its other strokes. */
   get writing() {
     return this.strokes.length > 0;
@@ -178,7 +171,6 @@ export class Letters {
   /** The letter in hand was thrown at the scarecrow. */
   cast() {
     if (!this.inHand) return;
-    this.last = this.inHand;
     this.done.add(this.inHand);
     this.inHand = null;
     this.praiseAll = this.done.size === LETTERS.length;
@@ -230,7 +222,9 @@ export class Letters {
 
     if (this.praise > 0) {
       this.praise -= dt;
-      this.say(this.praiseAll ? t.letters.allDone : t.letters.good, hero, dt);
+      // The animal the letter called is the praise; only the last one adds a word.
+      if (this.praiseAll) this.say(t.letters.allDone, hero, dt);
+      else this.bubble.hidden = true;
       this.place(null, dt);
       if (this.praise <= 0) {
         if (this.praiseAll) this.restart();

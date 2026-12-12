@@ -581,13 +581,10 @@ let hitMeOn = true;
 export function showHitMe(on: boolean) {
   hitMeOn = on;
 }
-/**
- * The kids' letter practice: the scarecrow has no health bar and never falls, and a hit pops the letter thrown at it
- * instead of its damage. Null outside that practice.
- */
-let letterThrown: (() => string) | null = null;
-export function letterPractice(thrown: (() => string) | null) {
-  letterThrown = thrown;
+/** The kids' letter practice: the scarecrow has no health bar there (nothing strikes it; animals come to visit). */
+let letterPracticeOn = false;
+export function letterPractice(on: boolean) {
+  letterPracticeOn = on;
 }
 
 /** A training scarecrow: never moves or strikes back, shows the damage of every hit, and tips over at zero. */
@@ -607,21 +604,20 @@ class Dummy extends Fighter<Scarecrow> {
 
   strike(amount: number, element: Element, camera: THREE.Camera, boosted: boolean, from: THREE.Vector3 | undefined) {
     if (this.down) return;
-    if (letterThrown) this.hp = this.maxHp; // it stands for as many letters as the child likes
     this.body.flash(from);
     this.hit(amount, element, camera, boosted);
     this.label.dim();
   }
 
-  protected popNumber(text: string, color: string, camera: THREE.Camera, size = 1) {
-    const letter = letterThrown?.();
-    super.popNumber(letter ?? text, color, camera, letter ? 2.2 : size);
+  /** Rocks on its stake as if bumped from `from`, unhurt (an animal of the letter practice ran into it). */
+  nudge(from: THREE.Vector3) {
+    if (!this.down) this.body.flash(from);
   }
 
   tick(dt: number, camera: THREE.Camera) {
     this.body.update(dt);
     if (this.down) this.downFor += dt;
-    this.barless = letterThrown !== null;
+    this.barless = letterPracticeOn;
     this.update(camera);
     const visible = !this.down && this.screen(camera, DUMMY_HEAD) && hitMeOn;
     this.label.place(projected.x, projected.y - ARROW_GAP, visible);
@@ -1110,6 +1106,11 @@ export class Combat {
       ...this.rivals.filter((r) => !r.down).map((r) => ({ at: r.position, ahead: (s: number, out: THREE.Vector3) => r.body.ahead(s, out) })),
       ...this.dummies.filter((d) => !d.down).map((d) => ({ at: d.position, ahead: still(d.position) })),
     ];
+  }
+
+  /** The letter practice: the standing scarecrow rocks, unhurt, as the animal called by a letter reaches it. */
+  nudgeDummy() {
+    this.dummies[this.dummies.length - 1]?.nudge(this.hero.position);
   }
 
   /** Training: the scarecrow standing now, if any. */

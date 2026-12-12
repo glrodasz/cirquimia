@@ -2,7 +2,7 @@ import type { Pt } from './ammo';
 import { DIFFICULTY_LABEL, MAX_RIVALS, type Difficulty, type Outcome } from './combat';
 import { ending } from './audio';
 import { t } from './i18n';
-import { hordeIcon, levelIcon, newGameIcon, rivalsIcon, skullIcon } from './icons';
+import { hordeIcon, lettersIcon, levelIcon, newGameIcon, rivalsIcon, skullIcon } from './icons';
 import { formatTime } from './leaderboard/score';
 import { challenge } from './challenge';
 
@@ -18,8 +18,6 @@ const FIRST_MATCH: Saved = { mode: 'duel', rivals: 1, difficulty: 'facil' };
  */
 const SPOT_STORE = 'cirquimia.hudspot';
 const SPOT_MS = 5000;
-/** The kids' letter practice is not a mode of its own: it opens by holding the Training button this long. */
-export const KIDS_HOLD_MS = 3000;
 
 function spotState(): string | null {
   try {
@@ -164,6 +162,9 @@ export function mountMatchControls(match: MatchControls) {
     return b;
   };
   const trainBtn = button('training', rivalsIcon(0), t.match.train, t.match.trainAria);
+  // The kids' letter practice is not a mode of its own: its button only shows in training, right after Training.
+  const kidsBtn = button('kids', lettersIcon(), t.letters.cap, t.letters.aria);
+  kidsBtn.hidden = true;
   const newBtn = button('newgame', newGameIcon(), t.match.newGame, t.match.newGameAria);
   newBtn.setAttribute('aria-haspopup', 'dialog');
 
@@ -185,12 +186,11 @@ export function mountMatchControls(match: MatchControls) {
 
   const render = () => {
     const training = match.mode === 'training';
-    trainBtn.classList.toggle('on', training);
-    trainBtn.setAttribute('aria-pressed', String(training));
-    // The letter practice says so on the button; a plain tap there goes back to the usual training.
-    trainBtn.classList.toggle('kids', match.kids);
-    trainBtn.querySelector('.cap')!.textContent = match.kids ? t.letters.cap : t.match.train;
-    trainBtn.setAttribute('aria-label', match.kids ? t.letters.aria : t.match.trainAria);
+    trainBtn.classList.toggle('on', training && !match.kids);
+    trainBtn.setAttribute('aria-pressed', String(training && !match.kids));
+    kidsBtn.hidden = !training;
+    kidsBtn.classList.toggle('on', match.kids);
+    kidsBtn.setAttribute('aria-pressed', String(match.kids));
     if (!training) battle = match.mode as Battle;
     battleBtn.hidden = !training;
     newBtn.hidden = training;
@@ -204,15 +204,16 @@ export function mountMatchControls(match: MatchControls) {
   // the buttons on the right.
   const phone = matchMedia('(max-width: 699.98px)');
   const fit = () => {
-    box.classList.remove('icons');
-    if (phone.matches) {
-      box.classList.add('icons');
-      return;
-    }
+    box.classList.remove('icons', 'tight', 'tighter', 'tiniest');
     const lefts = ['sound-btn', 'rank-btn', 'book-btn', 'dev-gear']
       .map((id) => document.getElementById(id)?.getBoundingClientRect().left ?? Infinity)
       .filter((x) => x > 0);
-    if (box.getBoundingClientRect().right > Math.min(innerWidth, ...lefts) - 8) box.classList.add('icons');
+    const over = () => box.getBoundingClientRect().right > Math.min(innerWidth, ...lefts) - 8;
+    if (phone.matches || over()) box.classList.add('icons');
+    // Training's row has one button more (the kids' letters): Go to battle gives way, first its icon, then its size.
+    if (over()) box.classList.add('tight');
+    if (over()) box.classList.add('tighter');
+    if (over()) box.classList.add('tiniest'); // the narrowest phones: its icon alone
   };
   addEventListener('resize', fit);
   // The buttons on the right mount after these.
@@ -367,30 +368,8 @@ export function mountMatchControls(match: MatchControls) {
     b.addEventListener('click', () => start(b.dataset.play as Mode, pickRivals, pickLevel, pickerCard));
   }
 
-  // Held for three seconds, Training opens the kids' letter practice instead (a line fills under the button meanwhile).
-  let holdTimer = 0;
-  let heldLong = false;
-  const release = () => {
-    clearTimeout(holdTimer);
-    trainBtn.classList.remove('holding');
-  };
-  trainBtn.addEventListener('pointerdown', (e) => {
-    if (e.button) return;
-    heldLong = false;
-    release();
-    trainBtn.classList.add('holding');
-    holdTimer = window.setTimeout(() => {
-      heldLong = true;
-      release();
-      start('training', undefined, undefined, trainBtn, true);
-    }, KIDS_HOLD_MS);
-  });
-  for (const type of ['pointerup', 'pointerleave', 'pointercancel']) trainBtn.addEventListener(type, release);
-  trainBtn.addEventListener('click', () => {
-    // The click that ends a long press already started the letter practice.
-    if (heldLong) heldLong = false;
-    else start('training', undefined, undefined, trainBtn);
-  });
+  trainBtn.addEventListener('click', () => start('training', undefined, undefined, trainBtn));
+  kidsBtn.addEventListener('click', () => start('training', undefined, undefined, kidsBtn, true));
   newBtn.addEventListener('click', () => (pickerOpen ? closePicker() : openPicker()));
 
   render();

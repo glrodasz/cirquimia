@@ -81,3 +81,29 @@ describe('letter practice', () => {
     for (const c of LETTERS) expect(matchesLetter(c, [scribble], { x: 300, y: 400, size: 200 }), c).toBe(false);
   });
 });
+
+describe('letter animals', () => {
+  const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+  it('every letter calls an animal that starts with it, in Spanish and in English', async () => {
+    const { animalFor } = await import('../src/animals');
+    for (const lang of ['es', 'en'] as const) {
+      for (const c of LETTERS.slice(0, 26)) {
+        const a = animalFor(c, lang);
+        expect(plain(a.name)[0], `${lang} ${c}: ${a.name}`).toBe(c);
+        expect(a.count).toBe(1);
+        expect(a.emoji.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('every number calls that many animals', async () => {
+    const { animalFor } = await import('../src/animals');
+    for (const lang of ['es', 'en'] as const) {
+      for (let n = 1; n <= 9; n++) {
+        const a = animalFor(String(n), lang);
+        expect(a.count).toBe(n);
+        expect(a.name.startsWith(`${n} `)).toBe(true);
+      }
+    }
+  });
+});

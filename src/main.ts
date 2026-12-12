@@ -15,13 +15,13 @@ import { tiltShiftShader } from './tiltShift';
 import { mergedInHand, recognize, type Point, type ShapeKind } from './gestures';
 import { PointerRouter, type GestureEvent } from './pointer';
 import { Ink } from './ink';
-import { Spells, type Element as Strike } from './spells';
+import { Spells } from './spells';
 import { Combat, HERO_INK, letterPractice, showHitMe, type Difficulty } from './combat';
 import { Reticle } from './aim';
 import { dummyOf, spawnOf, type Kind } from './generator';
 import { GLADE } from './look';
 import { Bloom } from './glade';
-import { t } from './i18n';
+import { LANG, t } from './i18n';
 import { showMissingSource } from './missing';
 import { mountDeviceHint } from './deviceHint';
 import { KeyboardMove, groundDir } from './keys';
@@ -31,6 +31,7 @@ import { mountPad } from './pad';
 import { Guides } from './guides';
 import { Letters } from './letters';
 import { glyphPath } from './letterShapes';
+import { animalFor, showAnimal } from './animals';
 import { mountLeaderboard } from './leaderboard/ui';
 import { Runs } from './leaderboard/client';
 import { chime, fizzle, inkSound, sound } from './audio';
@@ -337,8 +338,9 @@ const guides = new Guides({
   drawing: () => router.isDrawing,
 });
 
-// The kids' practice (Training held for three seconds): the same meadow and scarecrow, with letters and numbers to
-// write instead of circles (src/letters.ts). The scarecrow has no health bar there and pops the letter that hits it.
+// The kids' practice (the Letters button, next to Training while training): the same meadow and scarecrow, with letters and numbers to
+// write instead of circles (src/letters.ts). The scarecrow has no health bar there, and a finished letter calls an
+// animal that starts with it instead of striking (src/animals.ts).
 const letters = new Letters({
   active: () => combat.training && kids,
   covered: () => help.open || dev.open || board.open || matchHud.picking || combat.over || tutorial.showing,
@@ -360,9 +362,6 @@ function holdLetter(on: boolean) {
   if (on && letters.held) combat.stored({ path: glyphPath(letters.held, 40) }, true);
   else combat.dropped();
 }
-// Each letter is thrown as a different strike, so there is always something new to see.
-const LETTER_STRIKES: Strike[] = ['earth', 'fire', 'water', 'columns', 'blast', 'fireStar', 'waterStar'];
-let lettersThrown = 0;
 
 // Miniature look: the classic two-pass tilt-shift blur, focused on the alchemist's row.
 // Scene (MSAA, linear HDR) -> horizontal blur -> vertical blur straight to the canvas, which also tone maps.
@@ -607,12 +606,16 @@ function tapAt(clientX: number, clientY: number) {
     hero.setTarget(hero.root.position); // and the alchemist stays put inside its wall
   }
   if (letters.held) {
-    // A letter always flies at the scarecrow, wherever the tap lands: a child's throw never misses.
+    // No attack: the letter calls an animal whose name starts with it, which runs to the scarecrow wherever the tap
+    // lands, and the scarecrow rocks when it gets there.
     const target = combat.dummy() ?? hit;
     hero.setTarget(hero.root.position);
     hero.face(target);
     hero.cast();
-    combat.cast(target, LETTER_STRIKES[lettersThrown++ % LETTER_STRIKES.length], true);
+    showAnimal(animalFor(letters.held, LANG), toScreen(hero.root.position, 0.9), toScreen(target, 1.9), () => {
+      combat.nudgeDummy();
+      chime('square');
+    });
     letters.cast();
     holdLetter(false);
     return;
@@ -985,7 +988,7 @@ renderer.setAnimationLoop((time) => {
   guides.update(dt);
   letters.update(dt);
   ink.hints = !letters.active;
-  letterPractice(letters.active ? () => letters.thrown : null);
+  letterPractice(letters.active);
   matchTimer.update();
   hudFade.update();
   aimReticle(dt);
