@@ -3,7 +3,6 @@ import { brushPath, type Pt } from './ammo';
 import type { Point } from './gestures';
 import { t } from './i18n';
 import { inkWidthAt } from './ink';
-import { hasKeyboard } from './keys';
 import { LETTERS, glyphOf, strokesAfter } from './letterShapes';
 import { Popover } from './popover';
 
@@ -53,7 +52,8 @@ export interface LettersHost {
 export class Letters {
   private index = 0;
   private on = false;
-  private folded = false;
+  /** The sheet starts folded to its title, so the meadow shows; the chevron opens it. */
+  private folded = true;
   /** How many strokes of the letter are written (and lit). */
   private step = 0;
   /** Seconds left of the guide's throb after a try that was not the stroke. */
@@ -76,6 +76,8 @@ export class Letters {
   private readonly bubble = this.pop.el;
   private bubbleKey = '';
   private readonly boxes = document.createElement('ol');
+  /** "Tap here", without a word (a child learning letters may not read yet): rings pulsing on the scarecrow and a finger tapping it. */
+  private readonly cue = document.createElement('div');
 
   constructor(private readonly host: LettersHost) {
     this.root.id = 'letters';
@@ -114,11 +116,15 @@ export class Letters {
       label();
     });
     label();
+    this.card.classList.add('folded');
+    this.cue.className = 'tap-cue';
+    this.cue.hidden = true;
+    this.cue.innerHTML = '<i></i><i></i><span>👆</span>';
     const top = document.createElement('div');
     top.className = 'top';
     top.append(title, fold);
     this.card.append(top, this.boxes);
-    this.root.append(this.guide, this.bubble, this.card);
+    this.root.append(this.guide, this.cue, this.bubble, this.card);
     document.body.append(this.root);
   }
 
@@ -210,6 +216,7 @@ export class Letters {
     this.root.hidden = !this.on || this.host.covered();
     if (this.root.hidden) return;
     const hero = this.host.toScreen(this.host.hero(), 1.9);
+    this.cue.hidden = true;
 
     if (this.praise > 0) {
       this.praise -= dt;
@@ -230,7 +237,10 @@ export class Letters {
     }
     if (this.inHand) {
       const d = this.host.dummy();
-      this.say(t.letters.cast(this.inHand, hasKeyboard()), d ? this.host.toScreen(d, 1.25) : hero, dt);
+      const body = d ? this.host.toScreen(d, 0.6) : hero;
+      this.cue.hidden = false;
+      this.cue.style.transform = `translate(${body.x.toFixed(1)}px, ${body.y.toFixed(1)}px)`;
+      this.bubble.hidden = true; // no words here: the cue says it
       // The whole letter stays lit on the ground until it is thrown.
       if (this.at) this.place(this.at, dt);
       return;

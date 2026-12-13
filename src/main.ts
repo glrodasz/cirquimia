@@ -991,6 +991,7 @@ renderer.setAnimationLoop((time) => {
   // No stick or keycaps there, and the sheet of letters takes the bottom of the screen (index.html).
   document.body.classList.toggle('letters-on', letters.active);
   letterPractice(letters.active);
+  combat.heroBarless = letters.active;
   matchTimer.update();
   hudFade.update();
   aimReticle(dt);
