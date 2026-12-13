@@ -81,7 +81,7 @@ The game is plain TypeScript on top of Three.js, with no game engine. Four piece
 
 Before the game loads, `src/gpu.ts` probes WebGL 2 and explains how to turn on hardware acceleration when the browser falls back to a software renderer.
 
-While training, a Letters button next to Training opens a letter practice for kids (`src/letters.ts`, `src/letterShapes.ts`, `src/animals.ts`): the same meadow and scarecrow, but the guide on the ground is a letter, from A to Z and then 1 to 9. Each stroke stays on screen until the letter is whole (in any order, traced over the guide or written anywhere). Thrown, the letter calls an animal whose name starts with it in the game's language (a number calls that many little animals), which runs to the scarecrow, and the next letter comes. The scarecrow has no health bar there. Training goes back to the usual training.
+While training, a Letters button next to Training opens a letter practice for kids (`src/letters.ts`, `src/letterShapes.ts`, `src/animals.ts`): the same meadow and scarecrow, but the guide on the ground is a letter, from A to Z and then 1 to 9. The letter is written one stroke at a time over the guide: the stroke to write stands out and the later ones wait, faint; written well it lights up as the perfect stroke, written badly the ink goes and the guide throbs. Thrown, the letter calls an animal whose name starts with it in the game's language (a number calls that many little animals), which runs to the scarecrow, and the next letter comes. The scarecrow has no health bar there. Training goes back to the usual training.
 
 ## Architecture
 

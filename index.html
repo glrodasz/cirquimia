@@ -389,7 +389,17 @@
       :root[data-theme="dark"] :is(#guides, #letters) .guide .stroke { fill: #7fb2f0; }
       /* The kids' letter practice (src/letters.ts) shares the guides' look: numbered strokes to trace, and a sheet with every letter. */
       #letters .guide .num { fill: #3f5a57; font: 800 3.6px/1 system-ui, -apple-system, sans-serif; text-anchor: middle; }
+      #letters .guide .path.later { opacity: .28; stroke-dasharray: 1.2 2.2; }
+      #letters .guide .lit { fill: #ffe9a8; filter: drop-shadow(0 0 2.2px rgba(255,196,92,.95)); }
+      #letters .guide .path.again { stroke: #ffe9a8; opacity: 1; }
       #letters .boxes { grid-template-columns: repeat(9, minmax(0, 30px)); gap: 4px; }
+      /* Nobody walks in the letter practice: no stick or keycaps, and on phones the sheet takes the whole bottom edge. */
+      .letters-on :is(#pad, #keys-hint) { display: none; }
+      #letters .tip { padding-bottom: calc(var(--sink) + max(12px, env(safe-area-inset-bottom))); }
+      @media (max-width: 699.98px) {
+        #letters .tip, .has-pad #letters .tip { left: max(12px, env(safe-area-inset-left)); width: auto; }
+        #letters .boxes { grid-template-columns: repeat(12, minmax(0, 34px)); }
+      }
       #letters .boxes li button { pointer-events: auto; display: grid; place-items: center; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; opacity: .6; font: 600 15px/1 var(--g-font); font-variant-numeric: lining-nums; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       #letters .boxes li.now button { opacity: 1; color: var(--g-red); }
       #letters .boxes li.tick button { opacity: 1; color: var(--g-paper); }

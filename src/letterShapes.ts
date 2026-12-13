@@ -92,8 +92,8 @@ function sample(pieces: Piece[]): Pt[] {
 export interface Glyph {
   /** The strokes in writing order, each a sampled line in the 48×48 box. */
   strokes: Pt[][];
-  /** The parts a drawing must show (a stroke can hold several, like a B's two bowls). */
-  parts: Pt[][];
+  /** For each stroke, the parts a drawing of it must show (one, or several like a B's two bowls). */
+  parts: Pt[][][];
   /** Length of all the strokes, in box units. */
   length: number;
 }
@@ -104,7 +104,7 @@ export function glyphOf(char: string): Glyph {
   let g = cache.get(char);
   if (g) return g;
   const strokes: Pt[][] = [];
-  const parts: Pt[][] = [];
+  const parts: Pt[][][] = [];
   for (const stroke of GLYPHS[char]) {
     const pieces: Piece[][] = [[]];
     for (const p of stroke) {
@@ -112,7 +112,7 @@ export function glyphOf(char: string): Glyph {
       else pieces[pieces.length - 1].push(p);
     }
     const sampled = pieces.map(sample);
-    parts.push(...sampled);
+    parts.push(sampled);
     // The parts join into the one line the hand follows.
     strokes.push(sampled.reduce((all, part) => (all.length ? all.concat(line(all[all.length - 1], part[0]).slice(1), part.slice(1)) : part.slice()), [] as Pt[]));
   }
@@ -135,28 +135,19 @@ export function glyphPath(char: string, box = 48): string {
     .join('');
 }
 
-// How close is close enough, in box units (a capital is 34 tall). Generous: these are a child's letters.
-const NEAR = 4.5; // a point of the letter counts as drawn when ink passes this close
-const ON = 5.5; // ink counts as part of the letter when it lies this close to it
-const COVER = 0.88; // share of the whole letter that must be drawn
-const PART = 0.7; // and of each of its parts, so a Q needs its tail and an R its leg
-const CLEAN = 0.8; // share of the ink that must lie on the letter (the rest is scribble)
+// How close is close enough, in box units (a capital is 34 tall). Generous: these are a child's strokes, traced
+// over the guide with a finger.
+const NEAR = 7; // a point of the stroke counts as drawn when ink passes this close, running the same way
+const ON = 8.5; // ink counts as part of the stroke when it lies this close to it
+const COVER = 0.8; // share of the stroke that must be drawn
+const PART = 0.65; // and of each of its parts, so a B needs both bowls and an R its leg
+const PART_MANY = 0.9; // of each part, when one stroke of ink is taken for several strokes of the letter
+const CLEAN = 0.75; // share of the ink that must lie on the stroke (the rest is scribble)
+const SHORT = 0.7; // the ink is at least this share of the strokes' length
+const LONG = 1.7; // and at most this many times it
+const SMALL = 0.25; // a stroke under this share of several taken together is too small to be taken with them
 const SPAN = 2; // samples either side a line's direction is taken over
-const ALONG = 0.6; // cosine of how far ink may turn away from the letter's line and still count as following it
-const THIN = 0.3; // a glyph or drawing narrower than this share of its height keeps its proportions (I, 1)
-const SQUASH = 1.9; // how far a drawing may be stretched one way more than the other to fit the letter
-
-type Box = { x: number; y: number; w: number; h: number };
-const boxOf = (pts: Pt[]): Box => {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const [x, y] of pts) {
-    x0 = Math.min(x0, x);
-    y0 = Math.min(y0, y);
-    x1 = Math.max(x1, x);
-    y1 = Math.max(y1, y);
-  }
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-};
+const ALONG = 0.6; // cosine of how far ink may turn away from the line and still count as following it
 
 /** A point of a line and the way the line runs through it (a unit vector; which way round does not matter). */
 type Dot = { x: number; y: number; dx: number; dy: number };
@@ -196,20 +187,17 @@ function dots(lines: Pt[][], step = 1.5): Dot[] {
 const near = (p: Dot, among: Dot[], d: number) =>
   among.some((q) => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 <= d * d && Math.abs(q.dx * p.dx + q.dy * p.dy) >= ALONG);
 
-const glyphDots = new Map<Glyph, Dot[][]>();
+const glyphDots = new Map<Glyph, Dot[][][]>();
 
-/** Whether ink already in the glyph's box reads as the glyph: all of it drawn, every part there, little else. */
-function reads(g: Glyph, lines: Pt[][]): boolean {
-  const ink = dots(lines);
+/** Whether ink in the glyph's box reads as these strokes' parts: all of them drawn, little else. */
+function reads(parts: Dot[][], ink: Dot[], part = PART): boolean {
   if (ink.length < 2) return false;
-  let parts = glyphDots.get(g);
-  if (!parts) glyphDots.set(g, (parts = g.parts.map((p) => dots([p]))));
   let total = 0;
   let covered = 0;
-  for (const part of parts) {
-    const hits = part.filter((p) => near(p, ink, NEAR)).length;
-    if (hits < part.length * PART) return false;
-    total += part.length;
+  for (const one of parts) {
+    const hits = one.filter((p) => near(p, ink, NEAR)).length;
+    if (hits < one.length * part) return false;
+    total += one.length;
     covered += hits;
   }
   if (covered < total * COVER) return false;
@@ -225,33 +213,27 @@ export interface GuideBox {
 }
 
 /**
- * True when the strokes drawn so far (screen pixels) make `char`. Order, direction and how many strokes it took do
- * not matter: only the finished letter does. It may be traced over the guide (`guide`), or written anywhere at any
- * size, where the drawing is fitted to the letter's own box first.
+ * The letter is written stroke by stroke over its guide. Given that the first `done` strokes of `char` are written,
+ * returns how many are once `drawn` (screen pixels) is added: `done` itself when the ink is not the next stroke.
+ * Usually one more; a hand that does not lift (an A's two legs in one go) can make several at once. Which way the
+ * stroke was drawn does not matter.
  */
-export function matchesLetter(char: string, drawn: Point[][], guide?: GuideBox): boolean {
+export function strokesAfter(char: string, done: number, drawn: Point[], guide: GuideBox): number {
   const g = glyphOf(char);
-  const strokes = drawn.filter((s) => s.length > 1).map((s) => s.map((p): Pt => [p.x, p.y]));
-  if (!strokes.length) return false;
-  if (guide) {
-    const k = 48 / guide.size;
-    const placed = strokes.map((s) => s.map((p): Pt => [(p[0] - guide.x) * k + 24, (p[1] - guide.y) * k + 24]));
-    if (reads(g, placed)) return true;
+  if (drawn.length < 2 || done >= g.strokes.length) return done;
+  let parts = glyphDots.get(g);
+  if (!parts) glyphDots.set(g, (parts = g.parts.map((stroke) => stroke.map((p) => dots([p])))));
+  const k = 48 / guide.size;
+  const ink = dots([drawn.map((p): Pt => [(p.x - guide.x) * k + 24, (p.y - guide.y) * k + 24])]);
+  // About as much ink as the strokes are long: a leg of the A is not also its bar, and a scribble is no stroke.
+  const length = (ink.length - 1) * 1.5;
+  for (let end = g.strokes.length; end > done; end--) {
+    const want = g.strokes.slice(done, end).reduce((sum, st) => sum + lengthOf(st), 0);
+    if (length < want * SHORT || length > want * LONG) continue;
+    // A short stroke (a Q's tail, an A's bar) is never taken along with a long one: too easy to cover by chance.
+    if (end - done > 1 && g.strokes.slice(done, end).some((st) => lengthOf(st) < want * SMALL)) continue;
+    // Several strokes in one go must each be plainly there.
+    if (reads(parts.slice(done, end).flat(), ink, end - done > 1 ? PART_MANY : PART)) return end;
   }
-  const from = boxOf(strokes.flat());
-  const to = boxOf(g.parts.flat());
-  if (Math.max(from.w, from.h) < 1) return false;
-  let kx = to.w / Math.max(from.w, 1e-6);
-  let ky = to.h / Math.max(from.h, 1e-6);
-  if (to.w < to.h * THIN || from.w < from.h * THIN) kx = ky;
-  else if (to.h < to.w * THIN || from.h < from.w * THIN) ky = kx;
-  else {
-    // Fitted to the letter's width and height on their own, within reason: a tall thin O is still an O.
-    kx = Math.min(Math.max(kx, ky / SQUASH), ky * SQUASH);
-    ky = Math.min(Math.max(ky, kx / SQUASH), kx * SQUASH);
-  }
-  const cx = from.x + from.w / 2;
-  const cy = from.y + from.h / 2;
-  const fitted = strokes.map((s) => s.map((p): Pt => [(p[0] - cx) * kx + to.x + to.w / 2, (p[1] - cy) * ky + to.y + to.h / 2]));
-  return reads(g, fitted);
+  return done;
 }

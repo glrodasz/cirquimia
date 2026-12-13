@@ -353,7 +353,6 @@ const letters = new Letters({
   dummy: () => combat.dummy(),
   hitMe: (on) => showHitMe(on),
   drawing: () => router.isDrawing,
-  wipe: (good) => ink.release(good),
   drop: () => holdLetter(false),
 });
 /** A letter is in hand (or was thrown or dropped): its sketch over the alchemist's head, like any symbol. */
@@ -590,6 +589,7 @@ function snapToTarget(x: number, y: number, out: THREE.Vector3): boolean {
 
 /** Walks there and nothing else, whatever is in hand (a tap made with a second finger while drawing). */
 function walkTo(clientX: number, clientY: number) {
+  if (letters.active) return; // nobody walks in the letter practice
   if (combat.over || tutorial.aim() || !groundAt(clientX, clientY, hit)) return;
   hero.setTarget(hit);
   if (!hero.rooted) marker.show(hero.target.x, hero.target.z); // held by a vine, it goes nowhere
@@ -638,6 +638,8 @@ function tapAt(clientX: number, clientY: number) {
     guides.cast(kind);
     return;
   }
+  // The letter practice needs no walking: the alchemist stays where it started, below the scarecrow.
+  if (letters.active) return;
   hero.setTarget(hit);
   if (!hero.rooted) marker.show(hero.target.x, hero.target.z); // held by a vine, it goes nowhere
 }
@@ -717,7 +719,7 @@ function onGesture(g: GestureEvent) {
   }
 }
 
-/** A stroke of the kids' letter practice: kept on screen until the letter is whole, then the letter is in hand. */
+/** A stroke of the kids' letter practice: the one the guide asks for, or not. */
 function finishLetterStroke(stroke: Point[], tapLike: boolean) {
   // A slipped tap is a tap (walk, or throw the letter in hand), unless a letter is half written: then it is a short stroke.
   if (letters.held || (tapLike && !letters.writing)) {
@@ -726,19 +728,17 @@ function finishLetterStroke(stroke: Point[], tapLike: boolean) {
     return;
   }
   const result = letters.stroke(stroke);
-  if (result === 'ignored') {
-    ink.end(null);
-    return;
-  }
-  ink.keep();
-  if (result === 'done') {
+  if (result === 'good' || result === 'done') {
+    // The child's ink glows out as the perfect stroke lights up on the guide in its place.
+    ink.keep();
     ink.release(true);
     chime('square');
-    holdLetter(true);
-  } else if (result === 'wiped') {
-    ink.release(false);
-    fizzle();
+    if (result === 'done') holdLetter(true);
+    return;
   }
+  // Not the stroke: the ink simply goes (and the guide throbs), so nothing wrong is left to confuse the next try.
+  ink.end(null);
+  if (result === 'bad') fizzle();
 }
 
 function finishStroke(stroke: Point[], tapLike: boolean) {
@@ -777,7 +777,7 @@ canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   usingMouse = e.pointerType === 'mouse';
   hudFade.played();
-  const onPad = e.pointerType !== 'mouse' && pad.down(e.pointerId, e.clientX, e.clientY, performance.now());
+  const onPad = e.pointerType !== 'mouse' && !letters.active && pad.down(e.pointerId, e.clientX, e.clientY, performance.now());
   if (router.down(sample(e), onGesture) || onPad) canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -884,7 +884,7 @@ function steerHero() {
   pad.update(performance.now(), (id) => router.cancel(id, onGesture));
   const k = keys.axes();
   const a = k.x || k.y ? k : pad.axes();
-  const free = !combat.over && tutorial.canTap && !tutorial.aim();
+  const free = !combat.over && tutorial.canTap && !tutorial.aim() && !letters.active;
   if ((!a.x && !a.y) || !free) {
     if (steering) hero.halt();
     steering = false;
@@ -988,6 +988,8 @@ renderer.setAnimationLoop((time) => {
   guides.update(dt);
   letters.update(dt);
   ink.hints = !letters.active;
+  // No stick or keycaps there, and the sheet of letters takes the bottom of the screen (index.html).
+  document.body.classList.toggle('letters-on', letters.active);
   letterPractice(letters.active);
   matchTimer.update();
   hudFade.update();
