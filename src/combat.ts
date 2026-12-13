@@ -122,8 +122,8 @@ class Fighter<B extends Body = Body> {
   readonly prev = new THREE.Vector3();
   /** Its bar and symbol stay hidden (a golem still rising out of the ground). */
   veiled = false;
-  /** No health bar at all (the letter practice's scarecrow). */
-  protected barless = false;
+  /** No health bar at all (the letter practice: nobody is hurt there). */
+  barless = false;
 
   /** Ring at the feet in the fighter's ink, shown while standing in a rune circle (strikes are boosted). */
   private readonly aura: THREE.Mesh;
@@ -581,7 +581,7 @@ let hitMeOn = true;
 export function showHitMe(on: boolean) {
   hitMeOn = on;
 }
-/** The kids' letter practice: the scarecrow has no health bar there (nothing strikes it; animals come to visit). */
+/** The kids' letter practice: no health bars there, the scarecrow's or the alchemist's (nothing strikes; animals come to visit). */
 let letterPracticeOn = false;
 export function letterPractice(on: boolean) {
   letterPracticeOn = on;
@@ -1106,6 +1106,11 @@ export class Combat {
       ...this.rivals.filter((r) => !r.down).map((r) => ({ at: r.position, ahead: (s: number, out: THREE.Vector3) => r.body.ahead(s, out) })),
       ...this.dummies.filter((d) => !d.down).map((d) => ({ at: d.position, ahead: still(d.position) })),
     ];
+  }
+
+  /** The letter practice shows no health bar over the alchemist either. */
+  set heroBarless(on: boolean) {
+    this.hero.barless = on;
   }
 
   /** The letter practice: the standing scarecrow rocks, unhurt, as the animal called by a letter reaches it. */

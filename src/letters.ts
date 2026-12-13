@@ -3,15 +3,16 @@ import { brushPath, type Pt } from './ammo';
 import type { Point } from './gestures';
 import { t } from './i18n';
 import { inkWidthAt } from './ink';
-import { hasKeyboard } from './keys';
 import { LETTERS, glyphOf, strokesAfter } from './letterShapes';
 import { Popover } from './popover';
+import { hand } from './help';
 
 const NEXT_AFTER = 2.3; // s the "well done" bubble stays (the letter's animal is on screen) before the next letter
 const ALL_AFTER = 2.8; // s the "all done" bubble stays after the 9, before starting over at the A
 const PACE = 0.032; // s the hand takes per box unit of the letter
 const HOLD = 0.8; // s the traced ink stays before it fades
 const REST = 2.6; // s with only the guide on the ground before the hand writes it again
+const CUE_AFTER = 3.5; // s a finished letter waits in hand before the hand shows where to tap
 const AGAIN = 0.7; // s the stroke's guide throbs after a try that was not it
 const BOX = 200; // px of the letter's 48-unit box with a mouse
 const touch = () => matchMedia('(pointer: coarse)').matches;
@@ -53,11 +54,14 @@ export interface LettersHost {
 export class Letters {
   private index = 0;
   private on = false;
-  private folded = false;
+  /** The sheet starts folded to its title, so the meadow shows; the chevron opens it. */
+  private folded = true;
   /** How many strokes of the letter are written (and lit). */
   private step = 0;
   /** Seconds left of the guide's throb after a try that was not the stroke. */
   private again = 0;
+  /** Seconds the finished letter has waited in hand. */
+  private waited = 0;
   /** The finished letter waiting in hand. */
   private inHand: string | null = null;
   private praise = 0;
@@ -76,6 +80,11 @@ export class Letters {
   private readonly bubble = this.pop.el;
   private bubbleKey = '';
   private readonly boxes = document.createElement('ol');
+  /**
+   * "Tap here", without a word (a child learning letters may not read yet): the tutorial's hand tapping the scarecrow,
+   * and only once the finished letter has waited a few seconds without being thrown.
+   */
+  private readonly cue = document.createElement('div');
 
   constructor(private readonly host: LettersHost) {
     this.root.id = 'letters';
@@ -114,11 +123,15 @@ export class Letters {
       label();
     });
     label();
+    this.card.classList.add('folded');
+    this.cue.className = 'tap-cue';
+    this.cue.hidden = true;
+    this.cue.innerHTML = `<svg viewBox="-16 -8 40 40" aria-hidden="true">${hand(0, 0, 1, true)}</svg>`;
     const top = document.createElement('div');
     top.className = 'top';
     top.append(title, fold);
     this.card.append(top, this.boxes);
-    this.root.append(this.guide, this.bubble, this.card);
+    this.root.append(this.guide, this.cue, this.bubble, this.card);
     document.body.append(this.root);
   }
 
@@ -210,6 +223,11 @@ export class Letters {
     this.root.hidden = !this.on || this.host.covered();
     if (this.root.hidden) return;
     const hero = this.host.toScreen(this.host.hero(), 1.9);
+    // Hidden and shown once, not every frame: showing it again would restart its fade-in.
+    if (!this.inHand || this.praise > 0) {
+      this.waited = 0;
+      this.cue.hidden = true;
+    }
 
     if (this.praise > 0) {
       this.praise -= dt;
@@ -230,7 +248,11 @@ export class Letters {
     }
     if (this.inHand) {
       const d = this.host.dummy();
-      this.say(t.letters.cast(this.inHand, hasKeyboard()), d ? this.host.toScreen(d, 1.25) : hero, dt);
+      const body = d ? this.host.toScreen(d, 0.6) : hero;
+      this.waited += dt;
+      if (this.waited >= CUE_AFTER) this.cue.hidden = false;
+      this.cue.style.transform = `translate(${body.x.toFixed(1)}px, ${body.y.toFixed(1)}px)`;
+      this.bubble.hidden = true; // no words here: the cue says it
       // The whole letter stays lit on the ground until it is thrown.
       if (this.at) this.place(this.at, dt);
       return;
