@@ -32,6 +32,8 @@ interface Fading {
   ideal: Point[] | null;
   shape: Recognized | null;
   age: number;
+  /** Fades in the ink's own gold instead of the grey of a failed stroke (a finished letter). */
+  good?: boolean;
 }
 
 /** 2D overlay that draws the player's stroke, a hint of the shape it is becoming, and the snap. */
@@ -48,6 +50,10 @@ export class Ink {
   private hintAlpha = 0;
   private drawing = false;
   private fading: Fading[] = [];
+  /** Strokes that stay on screen at full strength: the letter being written, stroke by stroke. */
+  private kept: Fading[] = [];
+  /** Off in the letter practice: no ghost of an alchemy shape under a letter's stroke. */
+  hints = true;
   private dpr = 1;
   private dirty = false;
 
@@ -61,7 +67,7 @@ export class Ink {
   }
 
   get active() {
-    return this.drawing || this.fading.length > 0 || this.dirty;
+    return this.drawing || this.fading.length > 0 || this.kept.length > 0 || this.dirty;
   }
 
   begin(points: Point[]) {
@@ -104,6 +110,22 @@ export class Ink {
     this.drawing = false;
   }
 
+  /** Ends the stroke but leaves it on screen, until `release` (a letter takes several strokes). */
+  keep() {
+    if (this.points.length > 1) this.kept.push({ points: this.points, widths: this.widths, ideal: null, shape: null, age: 0 });
+    this.points = [];
+    this.widths = [];
+    this.hint = null;
+    this.drawing = false;
+  }
+
+  /** Lets the kept strokes go: glowing out when they made the letter, greyed out when they did not. */
+  release(good: boolean) {
+    for (const f of this.kept) this.fading.push({ ...f, good });
+    this.kept = [];
+    this.dirty = true;
+  }
+
   /**
    * Sized from the canvas's real size on screen, not innerWidth/innerHeight: iOS can fire 'resize' with a shrunken
    * viewport (tab overview, share sheet) and never fire the one that restores it, which left the buffer small and
@@ -144,15 +166,18 @@ export class Ink {
         const flash = Math.max(0, f.age - MORPH) / FLASH;
         this.stroke(pts, f.widths, 1 - flash * 2.5, INK, GLOW);
         if (f.age > MORPH) drawShape(ctx, f.shape, Math.min(1, flash));
+      } else if (f.good) {
+        this.stroke(f.points, f.widths, 1 - f.age / FLASH, INK, GLOW);
       } else {
         this.stroke(f.points, f.widths, 1 - f.age / FADE_FAIL, FAIL, null);
       }
     }
-    this.fading = this.fading.filter((f) => f.age < (f.shape ? MORPH + FLASH : FADE_FAIL));
+    this.fading = this.fading.filter((f) => f.age < (f.shape ? MORPH + FLASH : f.good ? FLASH : FADE_FAIL));
+    for (const f of this.kept) this.stroke(f.points, f.widths, 1, INK, GLOW);
 
     if (this.drawing) {
       // Ghost of the shape the stroke would become, so the player can see it is on track.
-      if (++this.hintFrame % HINT_EVERY === 0) this.hint = recognize(this.points);
+      if (++this.hintFrame % HINT_EVERY === 0) this.hint = this.hints ? recognize(this.points) : null;
       this.hintAlpha += ((this.hint ? 1 : 0) - this.hintAlpha) * Math.min(1, dt * 10);
       if (this.hint && this.hintAlpha > 0.02) drawGhost(ctx, this.hint, this.hintAlpha);
       this.stroke(this.points, this.widths, 1, INK, GLOW);

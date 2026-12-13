@@ -2,7 +2,7 @@ import type { Pt } from './ammo';
 import { DIFFICULTY_LABEL, MAX_RIVALS, type Difficulty, type Outcome } from './combat';
 import { ending } from './audio';
 import { t } from './i18n';
-import { hordeIcon, levelIcon, newGameIcon, rivalsIcon, skullIcon } from './icons';
+import { hordeIcon, lettersIcon, levelIcon, newGameIcon, rivalsIcon, skullIcon } from './icons';
 import { formatTime } from './leaderboard/score';
 import { challenge } from './challenge';
 
@@ -44,8 +44,10 @@ export interface MatchControls {
   /** Rivals in a duel (1–4); training and the horde keep it for the next duel. */
   readonly rivals: number;
   readonly difficulty: Difficulty;
-  /** Sets the mode (and, for a duel, its rivals and level) without restarting. */
-  set(mode: Mode, rivals?: number, difficulty?: Difficulty): void;
+  /** Training is the kids' letter practice (letters and numbers instead of alchemy circles). */
+  readonly kids: boolean;
+  /** Sets the mode (and, for a duel, its rivals and level; for training, the kids' letter practice) without restarting. */
+  set(mode: Mode, rivals?: number, difficulty?: Difficulty, kids?: boolean): void;
   /** Starts a fresh match, on a new meadow, with the current settings. */
   restart(): void;
 }
@@ -59,6 +61,8 @@ interface Saved {
   battle?: Battle;
   rivals?: number;
   difficulty?: Difficulty;
+  /** Training was the kids' letter practice. */
+  kids?: boolean;
 }
 
 /** The saved mode, before the HUD mounts (the first meadow depends on it). */
@@ -77,7 +81,7 @@ function load(): Saved {
     const rivals = old.rivals && old.rivals >= 1 && old.rivals <= MAX_RIVALS ? old.rivals : FIRST_MATCH.rivals;
     const difficulty = old.difficulty && LEVELS.includes(old.difficulty) ? old.difficulty : FIRST_MATCH.difficulty;
     const battle: Battle = old.battle === 'horde' || old.battle === 'duel' ? old.battle : mode === 'horde' ? 'horde' : 'duel';
-    return { mode, battle, rivals, difficulty };
+    return { mode, battle, rivals, difficulty, kids: mode === 'training' && old.kids === true };
   } catch {
     return FIRST_MATCH;
   }
@@ -136,7 +140,7 @@ export function firstRealMatchEnded(): boolean {
  */
 export function mountMatchControls(match: MatchControls) {
   const saved = load();
-  match.set(saved.mode ?? 'duel', saved.rivals, saved.difficulty);
+  match.set(saved.mode ?? 'duel', saved.rivals, saved.difficulty, saved.kids);
 
   const box = document.createElement('div');
   box.id = 'match';
@@ -158,6 +162,9 @@ export function mountMatchControls(match: MatchControls) {
     return b;
   };
   const trainBtn = button('training', rivalsIcon(0), t.match.train, t.match.trainAria);
+  // The kids' letter practice is not a mode of its own: its button only shows in training, right after Training.
+  const kidsBtn = button('kids', lettersIcon(), t.letters.cap, t.letters.aria);
+  kidsBtn.hidden = true;
   const newBtn = button('newgame', newGameIcon(), t.match.newGame, t.match.newGameAria);
   newBtn.setAttribute('aria-haspopup', 'dialog');
 
@@ -179,14 +186,17 @@ export function mountMatchControls(match: MatchControls) {
 
   const render = () => {
     const training = match.mode === 'training';
-    trainBtn.classList.toggle('on', training);
-    trainBtn.setAttribute('aria-pressed', String(training));
+    trainBtn.classList.toggle('on', training && !match.kids);
+    trainBtn.setAttribute('aria-pressed', String(training && !match.kids));
+    kidsBtn.hidden = !training;
+    kidsBtn.classList.toggle('on', match.kids);
+    kidsBtn.setAttribute('aria-pressed', String(match.kids));
     if (!training) battle = match.mode as Battle;
     battleBtn.hidden = !training;
     newBtn.hidden = training;
     if (pickerOpen && training) closePicker(false);
     battleBtn.innerHTML = `${battle === 'horde' ? hordeIcon() : rivalsIcon(match.rivals)}<span class="cap">${t.match.toBattle}</span>`;
-    save({ mode: match.mode, battle, rivals: match.rivals, difficulty: match.difficulty });
+    save({ mode: match.mode, battle, rivals: match.rivals, difficulty: match.difficulty, kids: match.kids });
     fit();
   };
 
@@ -194,15 +204,16 @@ export function mountMatchControls(match: MatchControls) {
   // the buttons on the right.
   const phone = matchMedia('(max-width: 699.98px)');
   const fit = () => {
-    box.classList.remove('icons');
-    if (phone.matches) {
-      box.classList.add('icons');
-      return;
-    }
+    box.classList.remove('icons', 'tight', 'tighter', 'tiniest');
     const lefts = ['sound-btn', 'rank-btn', 'book-btn', 'dev-gear']
       .map((id) => document.getElementById(id)?.getBoundingClientRect().left ?? Infinity)
       .filter((x) => x > 0);
-    if (box.getBoundingClientRect().right > Math.min(innerWidth, ...lefts) - 8) box.classList.add('icons');
+    const over = () => box.getBoundingClientRect().right > Math.min(innerWidth, ...lefts) - 8;
+    if (phone.matches || over()) box.classList.add('icons');
+    // Training's row has one button more (the kids' letters): Go to battle gives way, first its icon, then its size.
+    if (over()) box.classList.add('tight');
+    if (over()) box.classList.add('tighter');
+    if (over()) box.classList.add('tiniest'); // the narrowest phones: its icon alone
   };
   addEventListener('resize', fit);
   // The buttons on the right mount after these.
@@ -225,7 +236,9 @@ export function mountMatchControls(match: MatchControls) {
     toastTimer = window.setTimeout(() => toast.classList.remove('show'), ms);
   };
   const summary = () =>
-    match.mode === 'training'
+    match.kids
+      ? t.letters.started
+      : match.mode === 'training'
       ? t.match.restarted(0, '')
       : match.mode === 'horde'
         ? t.match.hordeStarted
@@ -236,10 +249,10 @@ export function mountMatchControls(match: MatchControls) {
     say(summary());
   };
   /** Sets the mode, starts a fresh match on a new meadow and closes whatever card was open. */
-  const start = (mode: Mode, rivals: number | undefined, level: Difficulty | undefined, from: HTMLElement) => {
+  const start = (mode: Mode, rivals: number | undefined, level: Difficulty | undefined, from: HTMLElement, kids = false) => {
     closeEnd();
     closePicker(false);
-    match.set(mode, rivals, level);
+    match.set(mode, rivals, level, kids);
     match.restart();
     restarted(from === pickerCard ? newBtn : from);
   };
@@ -356,6 +369,7 @@ export function mountMatchControls(match: MatchControls) {
   }
 
   trainBtn.addEventListener('click', () => start('training', undefined, undefined, trainBtn));
+  kidsBtn.addEventListener('click', () => start('training', undefined, undefined, kidsBtn, true));
   newBtn.addEventListener('click', () => (pickerOpen ? closePicker() : openPicker()));
 
   render();

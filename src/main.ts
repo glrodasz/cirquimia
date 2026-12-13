@@ -16,12 +16,12 @@ import { mergedInHand, recognize, type Point, type ShapeKind } from './gestures'
 import { PointerRouter, type GestureEvent } from './pointer';
 import { Ink } from './ink';
 import { Spells } from './spells';
-import { Combat, HERO_INK, showHitMe, type Difficulty } from './combat';
+import { Combat, HERO_INK, letterPractice, showHitMe, type Difficulty } from './combat';
 import { Reticle } from './aim';
 import { dummyOf, spawnOf, type Kind } from './generator';
 import { GLADE } from './look';
 import { Bloom } from './glade';
-import { t } from './i18n';
+import { LANG, t } from './i18n';
 import { showMissingSource } from './missing';
 import { mountDeviceHint } from './deviceHint';
 import { KeyboardMove, groundDir } from './keys';
@@ -29,6 +29,9 @@ import { mountKeysHint } from './keysHint';
 import { FpsGuard, SETTINGS, TIERS, classify, parseTier, readSignals, type Reason, type Tier } from './quality';
 import { mountPad } from './pad';
 import { Guides } from './guides';
+import { Letters } from './letters';
+import { glyphPath } from './letterShapes';
+import { animalFor, showAnimal } from './animals';
 import { mountLeaderboard } from './leaderboard/ui';
 import { Runs } from './leaderboard/client';
 import { chime, fizzle, inkSound, sound } from './audio';
@@ -224,6 +227,8 @@ if (DEV) mountVersionBadge();
 // Training and New game (Duel or Horde) live in the HUD, top left; every new match is a new meadow.
 // The duel's rivals are remembered while training or in the horde, for the next duel.
 let duelRivals = 1;
+/** Training is the kids' letter practice: letters and numbers to write instead of alchemy circles. */
+let kids = false;
 const matchHud = mountMatchControls({
   get mode(): Mode {
     return combat.mode === 'horde' ? 'horde' : combat.training ? 'training' : 'duel';
@@ -234,10 +239,14 @@ const matchHud = mountMatchControls({
   get difficulty() {
     return combat.difficulty;
   },
-  set: (mode: Mode, rivals?: number, level?: Difficulty) => {
+  get kids() {
+    return kids;
+  },
+  set: (mode: Mode, rivals?: number, level?: Difficulty, letters = false) => {
     // The tutorial's own match is always the one-rival duel it was written for.
     if (!tutorial.done) mode = 'duel';
     if (rivals) duelRivals = rivals;
+    kids = mode === 'training' && letters;
     spells.clear();
     combat.configure(mode === 'horde' ? 'horde' : 'duel', mode === 'training' ? 0 : duelRivals, level ?? combat.difficulty);
   },
@@ -314,7 +323,7 @@ function nearestSource(element: 'fire' | 'water'): THREE.Vector3 | null {
 }
 // Training also lays one symbol at a time on the meadow to trace, so the shapes become second nature (src/guides.ts).
 const guides = new Guides({
-  training: () => combat.training,
+  training: () => combat.training && !kids,
   covered: () => help.open || dev.open || board.open || matchHud.picking || combat.over || tutorial.showing,
   toScreen: (p, lift) => toScreen(p, lift),
   hero: () => hero.root.position,
@@ -328,6 +337,30 @@ const guides = new Guides({
   selected: () => held,
   drawing: () => router.isDrawing,
 });
+
+// The kids' practice (the Letters button, next to Training while training): the same meadow and scarecrow, with letters and numbers to
+// write instead of circles (src/letters.ts). The scarecrow has no health bar there, and a finished letter calls an
+// animal that starts with it instead of striking (src/animals.ts).
+const letters = new Letters({
+  active: () => combat.training && kids,
+  covered: () => help.open || dev.open || board.open || matchHud.picking || combat.over || tutorial.showing,
+  toScreen: (p, lift) => toScreen(p, lift),
+  hero: () => hero.root.position,
+  home: () => {
+    const [x, z] = spawnOf(world.playArea);
+    return new THREE.Vector3(x, heightAt(x, z), z);
+  },
+  dummy: () => combat.dummy(),
+  hitMe: (on) => showHitMe(on),
+  drawing: () => router.isDrawing,
+  drop: () => holdLetter(false),
+});
+/** A letter is in hand (or was thrown or dropped): its sketch over the alchemist's head, like any symbol. */
+function holdLetter(on: boolean) {
+  document.body.classList.toggle('aiming', on);
+  if (on && letters.held) combat.stored({ path: glyphPath(letters.held, 40) }, true);
+  else combat.dropped();
+}
 
 // Miniature look: the classic two-pass tilt-shift blur, focused on the alchemist's row.
 // Scene (MSAA, linear HDR) -> horizontal blur -> vertical blur straight to the canvas, which also tone maps.
@@ -556,6 +589,7 @@ function snapToTarget(x: number, y: number, out: THREE.Vector3): boolean {
 
 /** Walks there and nothing else, whatever is in hand (a tap made with a second finger while drawing). */
 function walkTo(clientX: number, clientY: number) {
+  if (letters.active) return; // nobody walks in the letter practice
   if (combat.over || tutorial.aim() || !groundAt(clientX, clientY, hit)) return;
   hero.setTarget(hit);
   if (!hero.rooted) marker.show(hero.target.x, hero.target.z); // held by a vine, it goes nowhere
@@ -570,6 +604,21 @@ function tapAt(clientX: number, clientY: number) {
   if (lesson) {
     hit.copy(lesson);
     hero.setTarget(hero.root.position); // and the alchemist stays put inside its wall
+  }
+  if (letters.held) {
+    // No attack: the letter calls an animal whose name starts with it, which runs to the scarecrow wherever the tap
+    // lands, and the scarecrow rocks when it gets there.
+    const target = combat.dummy() ?? hit;
+    hero.setTarget(hero.root.position);
+    hero.face(target);
+    hero.cast();
+    showAnimal(animalFor(letters.held, LANG), toScreen(hero.root.position, 0.9), toScreen(target, 1.9), () => {
+      combat.nudgeDummy();
+      chime('square');
+    });
+    letters.cast();
+    holdLetter(false);
+    return;
   }
   if (held) {
     if (!lesson) {
@@ -589,6 +638,8 @@ function tapAt(clientX: number, clientY: number) {
     guides.cast(kind);
     return;
   }
+  // The letter practice needs no walking: the alchemist stays where it started, below the scarecrow.
+  if (letters.active) return;
   hero.setTarget(hit);
   if (!hero.rooted) marker.show(hero.target.x, hero.target.z); // held by a vine, it goes nowhere
 }
@@ -668,7 +719,33 @@ function onGesture(g: GestureEvent) {
   }
 }
 
+/** A stroke of the kids' letter practice: the one the guide asks for, or not. */
+function finishLetterStroke(stroke: Point[], tapLike: boolean) {
+  // A slipped tap is a tap (walk, or throw the letter in hand), unless a letter is half written: then it is a short stroke.
+  if (letters.held || (tapLike && !letters.writing)) {
+    ink.end(null);
+    if (tapLike || letters.held) tapAt(stroke[0].x, stroke[0].y);
+    return;
+  }
+  const result = letters.stroke(stroke);
+  if (result === 'good' || result === 'done') {
+    // The child's ink glows out as the perfect stroke lights up on the guide in its place.
+    ink.keep();
+    ink.release(true);
+    chime('square');
+    if (result === 'done') holdLetter(true);
+    return;
+  }
+  // Not the stroke: the ink simply goes (and the guide throbs), so nothing wrong is left to confuse the next try.
+  ink.end(null);
+  if (result === 'bad') fizzle();
+}
+
 function finishStroke(stroke: Point[], tapLike: boolean) {
+  if (letters.active) {
+    finishLetterStroke(stroke, tapLike);
+    return;
+  }
   const shape = recognize(stroke);
   if (!tutorial.drawn(shape?.kind ?? null)) {
     ink.end(null);
@@ -700,7 +777,7 @@ canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   usingMouse = e.pointerType === 'mouse';
   hudFade.played();
-  const onPad = e.pointerType !== 'mouse' && pad.down(e.pointerId, e.clientX, e.clientY, performance.now());
+  const onPad = e.pointerType !== 'mouse' && !letters.active && pad.down(e.pointerId, e.clientX, e.clientY, performance.now());
   if (router.down(sample(e), onGesture) || onPad) canvas.setPointerCapture(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -807,7 +884,7 @@ function steerHero() {
   pad.update(performance.now(), (id) => router.cancel(id, onGesture));
   const k = keys.axes();
   const a = k.x || k.y ? k : pad.axes();
-  const free = !combat.over && tutorial.canTap && !tutorial.aim();
+  const free = !combat.over && tutorial.canTap && !tutorial.aim() && !letters.active;
   if ((!a.x && !a.y) || !free) {
     if (steering) hero.halt();
     steering = false;
@@ -909,6 +986,11 @@ renderer.setAnimationLoop((time) => {
     combat.update(dt);
   }
   guides.update(dt);
+  letters.update(dt);
+  ink.hints = !letters.active;
+  // No stick or keycaps there, and the sheet of letters takes the bottom of the screen (index.html).
+  document.body.classList.toggle('letters-on', letters.active);
+  letterPractice(letters.active);
   matchTimer.update();
   hudFade.update();
   aimReticle(dt);
