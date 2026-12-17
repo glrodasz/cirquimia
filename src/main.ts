@@ -20,6 +20,7 @@ import { Combat, HERO_INK, letterPractice, showHitMe, type Difficulty } from './
 import { Reticle } from './aim';
 import { dummyOf, spawnOf, type Kind } from './generator';
 import { DIORAMA, GLADE, RICH } from './look';
+import { setDetailLite } from './diorama';
 import { Bloom } from './glade';
 import { LANG, t } from './i18n';
 import { showMissingSource } from './missing';
@@ -89,6 +90,7 @@ if (GLADE) sun.shadow.radius = 3.5;
 if (DIORAMA) sun.shadow.radius = 1.6;
 scene.add(sun, sun.target);
 
+setDetailLite(quality.tier !== 'high');
 const world = new World(scene);
 // Pieces go where this screen lets anyone walk; on screens wider than 16:9, inside that frame.
 world.area = () => playAreaFor(innerWidth / innerHeight);
@@ -383,8 +385,9 @@ const vQuad = new FullScreenQuad(vBlur);
 // Diorama: a thin sharp band and a much wider blur, the shallow focus of a close-up lens.
 if (DIORAMA) {
   for (const pass of [hBlur, vBlur]) {
-    pass.defines.WIDE = '';
-    pass.uniforms.strength.value = 4.6;
+    // The gap-free wide blur costs twice the taps: only the high tier pays for it.
+    if (quality.tier === 'high') pass.defines.WIDE = '';
+    pass.uniforms.strength.value = quality.tier === 'high' ? 4.6 : 3;
     pass.uniforms.band.value = 0.055;
     pass.uniforms.ramp.value = 0.3;
   }

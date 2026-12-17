@@ -4,6 +4,7 @@ import { dentBase, heightAt, mulberry32 } from './noise';
 import type { Obstacle } from './meadow';
 import type { Feature, Kind, Layout } from './generator';
 import { DIORAMA, GLADE, RICH, leafTint, stoneTint } from './look';
+import { rockGeometry, surfaceDetail } from './diorama';
 import { stylize } from './glade';
 
 const dummy = new THREE.Object3D();
@@ -700,11 +701,15 @@ export function buildFeatures(layout: Layout, obstacles: Obstacle[]): BuiltFeatu
     rand: Math.random,
     obstacles,
     group,
-    stones: RICH
+    stones: DIORAMA
+      ? new Batch(new RoundedBoxGeometry(1, 1, 1, 2, 0.12), surfaceDetail(lambert({ flatShading: false }), 8, 1), stoneTint)
+      : GLADE
       ? new Batch(new RoundedBoxGeometry(1, 1, 1, 1, 0.1), stylize(lambert(), { paint: { scale: 3, amount: 0.3 } }), stoneTint)
       : new Batch(new THREE.BoxGeometry(1, 1, 1), lambert(), stoneTint),
-    wood: new Batch(new THREE.CylinderGeometry(0.5, 0.5, 1, 6), lambert()),
-    planks: new Batch(new THREE.BoxGeometry(1, 1, 1), lambert()),
+    wood: DIORAMA
+      ? new Batch(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), surfaceDetail(lambert({ flatShading: false }), 13, 0.8))
+      : new Batch(new THREE.CylinderGeometry(0.5, 0.5, 1, 6), lambert()),
+    planks: new Batch(new THREE.BoxGeometry(1, 1, 1), DIORAMA ? surfaceDetail(lambert(), 13, 0.7) : lambert()),
     metal: new Batch(new THREE.BoxGeometry(1, 1, 1), lambert()),
     crystals: new Batch(new THREE.OctahedronGeometry(0.5, 0), lambert({ emissive: '#2c6f68', emissiveIntensity: 0.9 })),
     embers: new Batch(new THREE.DodecahedronGeometry(0.5, 0), lambert({ emissive: '#c4421c', emissiveIntensity: 0.9 })),
@@ -715,7 +720,9 @@ export function buildFeatures(layout: Layout, obstacles: Obstacle[]): BuiltFeatu
           leafTint,
         )
       : new Batch(new THREE.IcosahedronGeometry(0.5, 0), lambert()),
-    rubble: new Batch(new THREE.DodecahedronGeometry(0.5, 0), RICH ? stylize(lambert(), { paint: { scale: 3, amount: 0.3 } }) : lambert(), stoneTint),
+    rubble: DIORAMA
+      ? new Batch(rockGeometry(0.5), surfaceDetail(lambert({ flatShading: false }), 8, 1), stoneTint)
+      : new Batch(new THREE.DodecahedronGeometry(0.5, 0), GLADE ? stylize(lambert(), { paint: { scale: 3, amount: 0.3 } }) : lambert(), stoneTint),
     reeds: new Batch(new THREE.ConeGeometry(0.025, 0.55, 3).translate(0, 0.27, 0), lambert()),
     pads: new Batch(new THREE.CylinderGeometry(0.11, 0.11, 0.01, 6), lambert()),
     ribbons: [],

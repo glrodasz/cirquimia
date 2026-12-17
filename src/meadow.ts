@@ -3,7 +3,7 @@ import { heightAt, mulberry32, patchAt } from './noise';
 import { setGroundSurface } from './seat';
 import { GROUND_CELL, toScreenAligned, toWorld, type GenParams, type GroundPaint, type Layout } from './generator';
 import { DIORAMA, GLADE, RICH } from './look';
-import { groundDetail } from './diorama';
+import { groundDetail, rockGeometry, surfaceDetail } from './diorama';
 import { stylize } from './glade';
 import { withFade } from './treeFade';
 
@@ -261,7 +261,7 @@ export function buildSolids(layout: Layout, params: GenParams, paint: GroundPain
   const wood = forestEdge(layout, paint);
   treeSpots.push(...wood.filter(([x, z]) => treeSpots.every(([tx, tz]) => (tx - x) ** 2 + (tz - z) ** 2 > 0.8)));
   // Every tree part can fade (src/treeFade.ts) when someone walks behind it.
-  const trunk = withFade(instanced(new THREE.CylinderGeometry(0.12, 0.18, 1, 5), lambert({ color: DIORAMA ? '#3f3329' : GLADE ? '#6b5038' : '#5c4f48' }), treeSpots.length, { cast: true }));
+  const trunk = withFade(instanced(new THREE.CylinderGeometry(0.12, 0.18, 1, 5), DIORAMA ? surfaceDetail(soft({ color: '#3f3329' }), 14, 0.8) : lambert({ color: GLADE ? '#6b5038' : '#5c4f48' }), treeSpots.length, { cast: true }));
   const pineLow = withFade(instanced(new THREE.ConeGeometry(0.9, 1.5, 6), lambert(), treeSpots.length, { cast: true }));
   const pineHigh = withFade(instanced(new THREE.ConeGeometry(0.65, 1.2, 6), lambert(), treeSpots.length, { cast: true }));
   const round = withFade(instanced(new THREE.IcosahedronGeometry(0.85, 0), lambert(), treeSpots.length, { cast: true }));
@@ -327,8 +327,8 @@ export function buildSolids(layout: Layout, params: GenParams, paint: GroundPain
 
   // Loose rocks.
   const rockSpots = scatter(rand, Math.round(40 * params.rocas), 1.5, (x, z) => clearOfSpawn(x, z) && !onFeature(layout, paint, x, z, 0.3) && clearOfObstacles(x, z, 0.8));
-  const rockMat = RICH ? stylize(lambert(), { paint: { scale: DIORAMA ? 7 : 2.6, amount: DIORAMA ? 0.7 : 0.3 } }) : lambert();
-  const rocks = instanced(new THREE.DodecahedronGeometry(0.4, 0), rockMat, rockSpots.length, { cast: true, receive: true });
+  const rockMat = DIORAMA ? surfaceDetail(soft(), 9, 1) : GLADE ? stylize(lambert(), { paint: { scale: 2.6, amount: 0.3 } }) : lambert();
+  const rocks = instanced(DIORAMA ? rockGeometry(0.4) : new THREE.DodecahedronGeometry(0.4, 0), rockMat, rockSpots.length, { cast: true, receive: true });
   rockSpots.forEach(([x, z], i) => {
     const s = 0.5 + rand() * 1.0;
     dummy.position.set(x, heightAt(x, z) + 0.08 * s, z);
