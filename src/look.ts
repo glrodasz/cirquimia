@@ -10,7 +10,9 @@ export type LookName = 'bruma' | 'glade' | 'diorama';
 
 const isLook = (v: string | null): v is LookName => v === 'bruma' || v === 'glade' || v === 'diorama';
 
-const STORE = 'cirquimia.look';
+// Renamed when Diorama became the default: a look saved before that (often Bruma, the old default) is forgotten,
+// so everyone starts on Diorama and only a choice made since then is kept.
+const STORE = 'cirquimia.look.v2';
 const DEFAULT: LookName = 'diorama';
 
 function pick(): LookName {
