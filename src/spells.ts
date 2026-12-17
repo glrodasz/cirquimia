@@ -3,6 +3,7 @@ import { charge, clack, healChord, rumble, strike, vineCreak, wallRise } from '.
 import { heightAt } from './noise';
 import { alignToGround, groundNormal, seatDepth, surfaceAt } from './seat';
 import type { Obstacle } from './meadow';
+import { EARTH_FORMS, FLUID_FORMS, pickForm } from './strikeForms';
 
 // Circle = defence: a temporary arc of earth and rock that shields the alchemist.
 // Arc radius around the alchemist, world units: the same for every wall, wherever its circle was drawn,
@@ -120,6 +121,7 @@ const SNARE_WITHER = 0.4; // s for them to shrink back into the ground once it l
 const CHANNEL_TIME = 0.5; // s for the drawn fire or water to fly from its source to the alchemist
 
 // Rhombus = healing on the caster: thin lines of light rising up through the body.
+const DROP_TIME = 0.6; // s a thrown drop or ember stays in the air
 const HEAL_TIME = 1.3;
 const HEAL_LINE_LIFE = 0.7; // s one line takes to rise from the feet past the head
 const HEAL = ['#a8e6a1', '#d8f2c4', '#8fd6a0'];
@@ -485,7 +487,7 @@ class PillarStrike extends Effect {
     if (element === 'earth' || element === 'columns') this.buildPillars(from, element === 'columns' ? COLUMN_SCALE : 1);
     else if (isBlast(element)) this.buildBlast();
     else if (element === 'vine') this.buildVines();
-    else this.buildFluid(fluidOf(element) === 'fire', isStar(element) ? STAR_FLUID_SCALE : 1);
+    else this.buildFluid(from, fluidOf(element) === 'fire', isStar(element) ? STAR_FLUID_SCALE : 1);
     if (scale !== 1) {
       // Grow the cluster about its centre: spread, width and height alike.
       for (const p of this.pieces) {
@@ -537,34 +539,78 @@ class PillarStrike extends Effect {
     }
   }
 
-  /** `tall` shortens the whole cluster, e.g. for the pentagram's lighter strikes. */
+  /**
+   * `tall` shortens the whole cluster, e.g. for the pentagram's lighter strikes. The rock breaks out in one of
+   * four forms over the same ground: a pillar among small ones, two slabs leaning into each other, a row of
+   * slabs across the caster's line, or a crown of shards splayed outward.
+   */
   private buildPillars(from: THREE.Vector3, tall = 1) {
     const { x, z } = this;
     // The pillars break straight out of the ground (perpendicular to it, see seat()), their faces turned to the caster.
     const away = Math.atan2(x - from.x, z - from.z);
+    const side = away + Math.PI / 2;
+    const rock = () => tmpColor.set((Math.random() < 0.6 ? ROCK : EARTH)[Math.floor(Math.random() * 3)]);
+    const add = (a: number, d: number, w: number, h: number, depth: number, delay: number, tilt: number, toward: number) => {
+      const mesh = this.addPiece(pillarGeo, rock(), x + Math.sin(a) * d, z + Math.cos(a) * d, h * tall, delay);
+      mesh.scale.set(w, h * tall, depth);
+      mesh.rotation.set(tilt, toward, 0, 'YXZ');
+    };
+    const rubble = (count: number, inner = 0.55) => {
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + THREE.MathUtils.randFloatSpread(0.6);
+        const w = THREE.MathUtils.randFloat(0.05, 0.085);
+        // Small pillars barely splay from the main one, so they still read as straight out of the ground.
+        add(a, PILLAR_AREA * THREE.MathUtils.randFloat(inner, 1), w, THREE.MathUtils.randFloat(0.12, 0.26), w, THREE.MathUtils.randFloat(0.02, 0.07), THREE.MathUtils.randFloat(0.04, 0.12), a + THREE.MathUtils.randFloatSpread(0.4));
+      }
+    };
 
-    const main = this.addPiece(pillarGeo, ROCK[Math.floor(Math.random() * ROCK.length)], x, z, 0.46 * tall, 0);
-    main.scale.set(0.17, 0.46 * tall, 0.17);
-    main.rotation.set(0, away + THREE.MathUtils.randFloatSpread(0.3), 0, 'YXZ');
-
-    const small = THREE.MathUtils.randInt(4, 6);
-    for (let i = 0; i < small; i++) {
-      const a = (i / small) * Math.PI * 2 + THREE.MathUtils.randFloatSpread(0.6);
-      const d = PILLAR_AREA * THREE.MathUtils.randFloat(0.55, 1);
-      const h = THREE.MathUtils.randFloat(0.12, 0.26) * tall;
-      const w = THREE.MathUtils.randFloat(0.05, 0.085);
-      tmpColor.set((Math.random() < 0.6 ? ROCK : EARTH)[Math.floor(Math.random() * 3)]);
-      const mesh = this.addPiece(pillarGeo, tmpColor, x + Math.sin(a) * d, z + Math.cos(a) * d, h, THREE.MathUtils.randFloat(0.02, 0.07));
-      mesh.scale.set(w, h, w);
-      // Small pillars barely splay from the main one, so they still read as straight out of the ground.
-      mesh.rotation.set(THREE.MathUtils.randFloat(0.04, 0.12), a + THREE.MathUtils.randFloatSpread(0.4), 0, 'YXZ');
+    const form = pickForm(this.element, EARTH_FORMS);
+    if (form === 'cleft') {
+      // Two slabs break out side by side and lean in until their tops meet.
+      const lean = THREE.MathUtils.randFloat(0.2, 0.26);
+      const flip = Math.random() < 0.5 ? 1 : -1;
+      add(side, 0.11 * flip, 0.2, 0.5, 0.075, 0, lean, side + (flip > 0 ? Math.PI : 0));
+      add(side, -0.11 * flip, 0.18, 0.46, 0.075, 0.05, lean, side + (flip > 0 ? 0 : Math.PI));
+      rubble(THREE.MathUtils.randInt(3, 4), 0.75);
+    } else if (form === 'row') {
+      // A row of slabs across the caster's line, breaking out one after another from one end.
+      const count = 4;
+      const flip = Math.random() < 0.5 ? 1 : -1;
+      for (let i = 0; i < count; i++) {
+        const k = (i / (count - 1) - 0.5) * 2 * flip;
+        const h = THREE.MathUtils.randFloat(0.3, 0.48);
+        add(side, k * PILLAR_AREA * 0.85, 0.085, h, THREE.MathUtils.randFloat(0.06, 0.09), i * 0.035, THREE.MathUtils.randFloatSpread(0.16), away + THREE.MathUtils.randFloatSpread(0.3));
+      }
+      rubble(THREE.MathUtils.randInt(2, 3), 0.7);
+    } else if (form === 'crown') {
+      // A ring of shards splayed outward round a short stump, breaking out one after another round the ring.
+      const count = THREE.MathUtils.randInt(5, 6);
+      const start = Math.random() * Math.PI * 2;
+      add(0, 0, 0.11, 0.22, 0.11, 0, 0, away);
+      for (let i = 0; i < count; i++) {
+        const a = start + (i / count) * Math.PI * 2 + THREE.MathUtils.randFloatSpread(0.25);
+        const w = THREE.MathUtils.randFloat(0.06, 0.08);
+        add(a, PILLAR_AREA * 0.6, w, THREE.MathUtils.randFloat(0.3, 0.42), w, 0.02 + i * 0.018, THREE.MathUtils.randFloat(0.3, 0.45), a);
+      }
+    } else {
+      const main = this.addPiece(pillarGeo, ROCK[Math.floor(Math.random() * ROCK.length)], x, z, 0.46 * tall, 0);
+      main.scale.set(0.17, 0.46 * tall, 0.17);
+      main.rotation.set(0, away + THREE.MathUtils.randFloatSpread(0.3), 0, 'YXZ');
+      rubble(THREE.MathUtils.randInt(4, 6));
     }
   }
 
-  /** Flame tongues or water spouts: a tall core with shorter ones around it, all swaying while up; `tall` shortens them. */
-  private buildFluid(fire: boolean, tall = 1) {
+  /**
+   * Flame tongues or water spouts, all swaying while up; `tall` shortens them. Four forms over the same ground:
+   * a tall core with shorter ones around it, one high jet, a crest that sweeps across the caster's line, or a
+   * crown thrown outward. A full-size strike also throws a few drops or embers into the air.
+   */
+  private buildFluid(from: THREE.Vector3, fire: boolean, tall = 1) {
     const { x, z } = this;
     const palette = fire ? FIRE : WATER;
+    const bright = fire ? FIRE_CORE : WATER_FOAM;
+    const away = Math.atan2(x - from.x, z - from.z);
+    const side = away + Math.PI / 2;
     const add = (px: number, pz: number, w: number, h: number, color: string, delay: number, tilt: number, toward: number) => {
       const mesh = this.addPiece(fire ? flameGeo : spoutGeo, color, px, pz, h * tall, delay);
       const m = mesh.material as THREE.MeshLambertMaterial;
@@ -580,15 +626,67 @@ class PillarStrike extends Effect {
       mesh.userData.base = mesh.scale.clone();
       mesh.userData.phase = Math.random() * 10;
     };
-    add(x, z, fire ? 0.2 : 0.16, fire ? 0.5 : 0.55, palette[0], 0, THREE.MathUtils.randFloatSpread(0.1), 0);
-    add(x, z, fire ? 0.11 : 0.08, fire ? 0.36 : 0.62, fire ? FIRE_CORE : WATER_FOAM, 0.02, 0, 0);
-    const small = THREE.MathUtils.randInt(5, 7);
-    for (let i = 0; i < small; i++) {
-      const a = (i / small) * Math.PI * 2 + THREE.MathUtils.randFloatSpread(0.6);
-      const d = PILLAR_AREA * THREE.MathUtils.randFloat(0.45, 0.95);
-      const h = THREE.MathUtils.randFloat(0.14, 0.3);
-      const w = THREE.MathUtils.randFloat(0.06, 0.1);
-      add(x + Math.sin(a) * d, z + Math.cos(a) * d, w, h, palette[i % palette.length], THREE.MathUtils.randFloat(0.02, 0.08), THREE.MathUtils.randFloat(0.06, 0.18), a);
+    const at = (a: number, d: number, w: number, h: number, color: string, delay: number, tilt: number, toward: number) =>
+      add(x + Math.sin(a) * d, z + Math.cos(a) * d, w, h, color, delay, tilt, toward);
+    /** Drops (water) arc out and fall back; embers (fire) drift up and burn out. Only on a full-size strike. */
+    const spray = (count: number, reach: number, rise: number, a0 = 0, spread = Math.PI * 2) => {
+      if (tall < 1) return;
+      for (let i = 0; i < count; i++) {
+        const a = a0 + (i / count - 0.5) * spread + THREE.MathUtils.randFloatSpread(0.5);
+        const mesh = this.addPiece(orbGeo, bright, x, z, 0.05, THREE.MathUtils.randFloat(0.02, 0.1));
+        const m = mesh.material as THREE.MeshLambertMaterial;
+        m.emissive.set(bright).multiplyScalar(fire ? 0.9 : 0.4);
+        mesh.castShadow = false;
+        mesh.scale.setScalar(THREE.MathUtils.randFloat(0.016, 0.028));
+        mesh.userData.base = mesh.scale.clone();
+        mesh.userData.phase = Math.random() * 10;
+        const d = reach * THREE.MathUtils.randFloat(0.5, 1);
+        mesh.userData.fly = { x: Math.sin(a) * d, z: Math.cos(a) * d, rise: rise * THREE.MathUtils.randFloat(0.7, 1.1) };
+      }
+    };
+
+    const form = pickForm(fire ? 'fire' : 'water', FLUID_FORMS);
+    if (form === 'column') {
+      // One high jet with a bright heart and only a low ring at its foot.
+      at(0, 0, fire ? 0.15 : 0.12, fire ? 0.78 : 0.82, palette[0], 0, THREE.MathUtils.randFloatSpread(0.08), 0);
+      at(0, 0, fire ? 0.08 : 0.06, fire ? 0.6 : 0.9, bright, 0.03, 0, 0);
+      const low = THREE.MathUtils.randInt(4, 5);
+      for (let i = 0; i < low; i++) {
+        const a = (i / low) * Math.PI * 2 + THREE.MathUtils.randFloatSpread(0.6);
+        at(a, PILLAR_AREA * THREE.MathUtils.randFloat(0.5, 0.9), THREE.MathUtils.randFloat(0.07, 0.1), THREE.MathUtils.randFloat(0.09, 0.16), palette[i % palette.length], THREE.MathUtils.randFloat(0, 0.05), THREE.MathUtils.randFloat(0.2, 0.4), a);
+      }
+      spray(5, PILLAR_AREA * 0.9, fire ? 0.75 : 0.6);
+    } else if (form === 'wave') {
+      // A crest across the caster's line, tallest in the middle, leaning on and breaking out from one end to the other.
+      const count = 6;
+      const flip = Math.random() < 0.5 ? 1 : -1;
+      for (let i = 0; i < count; i++) {
+        const k = (i / (count - 1) - 0.5) * 2 * flip;
+        const px = x + Math.sin(side) * k * PILLAR_AREA * 0.9 - Math.sin(away) * k * k * PILLAR_AREA * 0.35;
+        const pz = z + Math.cos(side) * k * PILLAR_AREA * 0.9 - Math.cos(away) * k * k * PILLAR_AREA * 0.35;
+        const h = (fire ? 0.5 : 0.52) * (1 - k * k * 0.5) * THREE.MathUtils.randFloat(0.9, 1.1);
+        add(px, pz, THREE.MathUtils.randFloat(0.09, 0.12), h, i % 3 === 1 ? bright : palette[i % palette.length], i * 0.028, THREE.MathUtils.randFloat(0.26, 0.4), away + THREE.MathUtils.randFloatSpread(0.25));
+      }
+      spray(5, PILLAR_AREA * 1.1, fire ? 0.5 : 0.4, away, 1.6);
+    } else if (form === 'crown') {
+      // A ring thrown outward round a low heart, breaking out one after another round the ring.
+      const count = THREE.MathUtils.randInt(6, 7);
+      const start = Math.random() * Math.PI * 2;
+      at(0, 0, fire ? 0.14 : 0.12, 0.24, bright, 0, 0, 0);
+      for (let i = 0; i < count; i++) {
+        const a = start + (i / count) * Math.PI * 2 + THREE.MathUtils.randFloatSpread(0.2);
+        at(a, PILLAR_AREA * 0.62, THREE.MathUtils.randFloat(0.075, 0.1), THREE.MathUtils.randFloat(0.3, 0.42), palette[i % palette.length], 0.015 + i * 0.015, THREE.MathUtils.randFloat(0.4, 0.55), a);
+      }
+      spray(6, PILLAR_AREA * 1.2, fire ? 0.45 : 0.4);
+    } else {
+      add(x, z, fire ? 0.2 : 0.16, fire ? 0.5 : 0.55, palette[0], 0, THREE.MathUtils.randFloatSpread(0.1), 0);
+      add(x, z, fire ? 0.11 : 0.08, fire ? 0.36 : 0.62, bright, 0.02, 0, 0);
+      const small = THREE.MathUtils.randInt(5, 7);
+      for (let i = 0; i < small; i++) {
+        const a = (i / small) * Math.PI * 2 + THREE.MathUtils.randFloatSpread(0.6);
+        at(a, PILLAR_AREA * THREE.MathUtils.randFloat(0.45, 0.95), THREE.MathUtils.randFloat(0.06, 0.1), THREE.MathUtils.randFloat(0.14, 0.3), palette[i % palette.length], THREE.MathUtils.randFloat(0.02, 0.08), THREE.MathUtils.randFloat(0.06, 0.18), a);
+      }
+      spray(3, PILLAR_AREA, fire ? 0.5 : 0.4);
     }
   }
 
@@ -682,6 +780,22 @@ class PillarStrike extends Effect {
         const k = this.age * fast + (p.mesh.userData.phase as number);
         const w = 1 + Math.sin(k * 1.3) * 0.12;
         p.mesh.scale.set(base.x * w, base.y * (1 + Math.sin(k) * 0.15), base.z * w);
+        const fly = p.mesh.userData.fly as { x: number; z: number; rise: number } | undefined;
+        if (!fly) continue;
+        const u = (t - p.delay) / DROP_TIME;
+        if (u <= 0 || u >= 1 || this.blocked) {
+          p.mesh.visible = false;
+          continue;
+        }
+        p.mesh.visible = true;
+        if (fluid === 'fire') {
+          // An ember drifts up and out, shrinking as it burns out.
+          p.mesh.position.set(fly.x * u * 0.5, p.ground + fly.rise * u, fly.z * u * 0.5);
+          p.mesh.scale.multiplyScalar(1 - u);
+        } else {
+          // A drop is thrown out, arcs and falls back to the ground.
+          p.mesh.position.set(fly.x * u, p.ground + fly.rise * 4 * u * (1 - u), fly.z * u);
+        }
       }
     }
     if (isBlast(this.element) && t >= 0) this.animateBlast(t);
