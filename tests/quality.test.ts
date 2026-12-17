@@ -23,10 +23,14 @@ describe('classify', () => {
   });
 
   it('few cores or little memory lower the tier', () => {
-    expect(classify({ renderer: 'Apple GPU', cores: 4, memory: 8 })).toEqual({ tier: 'medium', reason: 'cores' });
+    expect(classify({ renderer: 'Mali-G78', cores: 4, memory: 8 })).toEqual({ tier: 'medium', reason: 'cores' });
     expect(classify({ renderer: 'Apple GPU', cores: 8, memory: 2 })).toEqual({ tier: 'low', reason: 'memory' });
     expect(classify({ renderer: 'Apple GPU', cores: 2 })).toEqual({ tier: 'low', reason: 'cores' });
     expect(classify({ renderer: 'Apple GPU' })).toEqual({ tier: 'high', reason: 'none' });
+  });
+
+  it('an iPhone is not lowered for the four cores Safari reports', () => {
+    expect(classify({ renderer: 'Apple GPU', cores: 4 })).toEqual({ tier: 'high', reason: 'none' });
   });
 });
 
