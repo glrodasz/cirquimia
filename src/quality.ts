@@ -15,7 +15,7 @@ export interface TierSettings {
   shadows: boolean;
   /** Multiplies the world units per shadow texel: bigger = smaller, blurrier shadow map. */
   shadowTexel: number;
-  /** Miniature (tilt-shift) blur: two fullscreen passes. */
+  /** Miniature (tilt-shift) blur: three half-size passes and a full-size one (src/tiltShift.ts). */
   tiltShift: boolean;
   /** Multiplies the grass and flower counts. */
   cover: number;
@@ -44,6 +44,8 @@ export const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render|mic
 const VERY_WEAK_GPU = /videocore|\bv3d\b|broadcom|mali-4\d\d|adreno[^\d]*[23]\d\d\b|sgx|intel.*\bgma\b/i;
 const WEAK_GPU = /intel.*\bhd graphics( \d{4}\b|(?! \d))|mali-t\d+|adreno[^\d]*4\d\d\b|powervr|tegra/i;
 
+const APPLE_HIDDEN = /^apple gpu$/i;
+
 const worse = (a: Tier, b: Tier): Tier => (TIERS.indexOf(a) > TIERS.indexOf(b) ? a : b);
 
 /** The tier the hardware alone suggests, and the signal that decided it. Pure, so it can be tested. */
@@ -59,7 +61,10 @@ export function classify({ renderer, cores, memory }: Signals): { tier: Tier; re
   };
   if (VERY_WEAK_GPU.test(renderer)) lower('low', 'gpu');
   else if (WEAK_GPU.test(renderer)) lower('medium', 'gpu');
-  if (cores !== undefined) lower(cores <= 2 ? 'low' : cores <= 4 ? 'medium' : 'high', 'cores');
+  // Safari hides the chip ("Apple GPU") and caps the core count it reports on iPhone and iPad, so four cores there say
+  // nothing about the device: a recent iPhone draws the high tier several times over. A slow one steps down by frame rate.
+  const cappedCores = APPLE_HIDDEN.test(renderer) && cores !== undefined && cores > 2;
+  if (cores !== undefined && !cappedCores) lower(cores <= 2 ? 'low' : cores <= 4 ? 'medium' : 'high', 'cores');
   if (memory !== undefined) lower(memory <= 2 ? 'low' : memory <= 4 ? 'medium' : 'high', 'memory');
   return { tier, reason };
 }

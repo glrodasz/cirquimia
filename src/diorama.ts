@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BLUR_AMOUNT, FOCUS } from './tiltShift';
 
 let lite = false;
 /** Weak hardware: the ground keeps its colours and patches but drops the relief and the gravel. Set before the meadow is built. */
@@ -15,8 +16,9 @@ export function setDetailLite(on: boolean) {
  * tilts the normal, so the hard sun picks it out as relief.
  */
 export function groundDetail<M extends THREE.Material>(mat: M): M {
-  mat.defines = { ...mat.defines, GROUND_DETAIL: '', ...(lite ? { DETAIL_LITE: '' } : {}) };
+  mat.defines = { ...mat.defines, GROUND_DETAIL: '', FINE_FROM: '1.5', FINE_TO: '3.0', ...(lite ? { DETAIL_LITE: '' } : {}) };
   mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, FOCUS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float bare;\nvarying vec3 vGroundPos;\nvarying float vBare;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvGroundPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\nvBare = bare;');
@@ -26,6 +28,8 @@ export function groundDetail<M extends THREE.Material>(mat: M): M {
         /* glsl */ `#include <common>
         varying vec3 vGroundPos;
         varying float vBare;
+        uniform float viewHeight;
+        ${BLUR_AMOUNT}
         float gHash( vec2 p ) {
           vec3 q = fract( vec3( p.xyx ) * 0.1031 );
           q += dot( q, q.yzx + 33.33 );
@@ -77,18 +81,21 @@ export function groundDetail<M extends THREE.Material>(mat: M): M {
           diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.42, 0.33, 0.24 ), soil * 0.75 );
           float h = gRelief( gp );
           groundSlope = vec2( 0.0 );
-          #ifndef DETAIL_LITE
-            float e = 0.012;
-            groundSlope = vec2( gRelief( gp + vec2( e, 0.0 ) ) - h, gRelief( gp + vec2( 0.0, e ) ) - h ) / e;
-          #endif
           groundRelief = h;
           // Straw catches the light on its tips and is dark between the stalks.
           diffuseColor.rgb *= 0.62 + h * 0.8;
           diffuseColor.rgb *= 0.9 + mid * 0.2;
           #ifndef DETAIL_LITE
-          vec2 stone = gGravel( gp * 13.0 ) * smoothstep( 0.25, 0.6, vBare + ( mid - 0.5 ) * 0.5 );
-          vec3 stoneCol = mix( vec3( 0.07, 0.07, 0.08 ), vec3( 0.3, 0.29, 0.27 ), stone.y * stone.y );
-          diffuseColor.rgb = mix( diffuseColor.rgb, stoneCol, stone.x * 0.9 );
+          // The relief and the gravel are the dear part and the finest: where the miniature blur will smear this
+          // pixel they fade out and are not worked out at all (1 = in focus, 0 = lost in the blur).
+          float fine = 1.0 - smoothstep( FINE_FROM, FINE_TO, blurAmount( gl_FragCoord.y / viewHeight ) );
+          if ( fine > 0.0 ) {
+            float e = 0.012;
+            groundSlope = vec2( gRelief( gp + vec2( e, 0.0 ) ) - h, gRelief( gp + vec2( 0.0, e ) ) - h ) / e * fine;
+            vec2 stone = gGravel( gp * 13.0 ) * smoothstep( 0.25, 0.6, vBare + ( mid - 0.5 ) * 0.5 );
+            vec3 stoneCol = mix( vec3( 0.07, 0.07, 0.08 ), vec3( 0.3, 0.29, 0.27 ), stone.y * stone.y );
+            diffuseColor.rgb = mix( diffuseColor.rgb, stoneCol, stone.x * 0.9 * fine );
+          }
           #endif
         }`,
       )

@@ -11,7 +11,7 @@ import { Tutorial } from './tutorial';
 import { Character } from './character';
 import { TapMarker } from './marker';
 import { heightAt } from './noise';
-import { tiltShiftShader } from './tiltShift';
+import { FOCUS, blurShader, finalShader, shrinkShader } from './tiltShift';
 import { mergedInHand, recognize, type Point, type ShapeKind } from './gestures';
 import { PointerRouter, type GestureEvent } from './pointer';
 import { Ink } from './ink';
@@ -19,7 +19,7 @@ import { Spells } from './spells';
 import { Combat, HERO_INK, letterPractice, showHitMe, type Difficulty } from './combat';
 import { Reticle } from './aim';
 import { dummyOf, spawnOf, type Kind } from './generator';
-import { DIORAMA, GLADE, RICH } from './look';
+import { DIORAMA, GLADE, LOOK, RICH } from './look';
 import { setDetailLite } from './diorama';
 import { Bloom } from './glade';
 import { LANG, t } from './i18n';
@@ -38,6 +38,7 @@ import { Runs } from './leaderboard/client';
 import { chime, fizzle, inkSound, sound } from './audio';
 import { mountSoundButton } from './soundButton';
 import { guardZoom } from './zoomGuard';
+import { BENCH, Bench } from './bench';
 import { AZIMUTH, FOV, INSET_Y, frameCamera, playAreaFor, tapLimitX, walkable } from './playArea';
 
 // "Bruma" palette: muted, cool blue-green morning light. Glade: warm late-afternoon haze.
@@ -368,32 +369,33 @@ function holdLetter(on: boolean) {
   else combat.dropped();
 }
 
-// Miniature look: the classic two-pass tilt-shift blur, focused on the alchemist's row.
-// Scene (MSAA, linear HDR) -> horizontal blur -> vertical blur straight to the canvas, which also tone maps.
+// Miniature look: a tilt-shift blur focused on the alchemist's row (src/tiltShift.ts).
+// Scene (MSAA, linear HDR) -> shrunk to half size -> blurred there -> laid over the sharp scene on the canvas, which also tone maps.
 const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { samples: initial.samples, type: THREE.HalfFloatType });
-const blurTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
-const hBlur = new THREE.ShaderMaterial(tiltShiftShader('horizontal'));
-const vBlur = new THREE.ShaderMaterial(tiltShiftShader('vertical'));
-// Glade grades the final pass and adds a soft bloom of the sunlit highlights.
+const halfA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+const halfB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+const shrink = new THREE.ShaderMaterial(shrinkShader());
+const hBlur = new THREE.ShaderMaterial(blurShader('horizontal'));
+const vBlur = new THREE.ShaderMaterial(blurShader('vertical'));
+const final = new THREE.ShaderMaterial(finalShader());
+final.uniforms.tBlur.value = halfA.texture;
+// Glade and Diorama grade the final pass and add a soft bloom of the sunlit highlights.
 const bloom = RICH ? new Bloom(FullScreenQuad) : null;
 if (bloom) {
-  vBlur.defines[DIORAMA ? 'GRADE_DIORAMA' : 'GRADE'] = '';
-  vBlur.defines.BLOOM = '';
-  vBlur.uniforms.tBloom = { value: bloom.texture };
+  final.defines[DIORAMA ? 'GRADE_DIORAMA' : 'GRADE'] = '';
+  final.defines.BLOOM = '';
+  final.uniforms.tBloom = { value: bloom.texture };
 }
-const hQuad = new FullScreenQuad(hBlur);
-const vQuad = new FullScreenQuad(vBlur);
+const blurQuad = new FullScreenQuad(shrink);
+const finalQuad = new FullScreenQuad(final);
 // Diorama: a thin sharp band and a much wider blur, the shallow focus of a close-up lens.
 if (DIORAMA) {
-  for (const pass of [hBlur, vBlur]) {
-    // The gap-free wide blur costs twice the taps: only the high tier pays for it.
-    if (quality.tier === 'high') pass.defines.WIDE = '';
-    pass.uniforms.strength.value = quality.tier === 'high' ? 4.6 : 3;
-    pass.uniforms.band.value = 0.055;
-    pass.uniforms.ramp.value = 0.3;
-  }
+  hBlur.defines.WIDE = vBlur.defines.WIDE = '';
+  FOCUS.strength.value = 4.6;
+  FOCUS.band.value = 0.055;
+  FOCUS.ramp.value = 0.3;
 }
-const BLUR_STRENGTH = vBlur.uniforms.strength.value;
+const BLUR_STRENGTH = FOCUS.strength.value;
 
 // The share card shows the meadow the match was won in: a square around the alchemist, copied from the
 // canvas right after a frame is drawn (the drawing buffer is not kept, so it must be read in that same task).
@@ -421,6 +423,10 @@ function takeSnapshot() {
 let tiltWanted = true;
 let tiltShift = initial.tiltShift;
 let focusY = 0.5;
+/** The benchmark draws the scene at a share of the resolution to see what the pixels alone cost. */
+let benchScale = 1;
+/** The blur runs on a picture this many times smaller than the scene; the benchmark sets 1 to time the full-size blur it replaced. */
+let blurShrink = 2;
 
 const tiltButton = document.getElementById('tilt') as HTMLButtonElement;
 tiltButton.textContent = t.tilt(tiltShift);
@@ -451,13 +457,15 @@ function fitCamera() {
   fog.far = distance * 2.8;
 
   renderer.setSize(w, h, false);
-  const bufferW = Math.floor(w * renderer.getPixelRatio());
-  const bufferH = Math.floor(h * renderer.getPixelRatio());
+  const bufferW = Math.max(1, Math.floor(w * renderer.getPixelRatio() * benchScale));
+  const bufferH = Math.max(1, Math.floor(h * renderer.getPixelRatio() * benchScale));
   sceneTarget.setSize(bufferW, bufferH);
-  blurTarget.setSize(bufferW, bufferH);
+  halfA.setSize(Math.ceil(bufferW / blurShrink), Math.ceil(bufferH / blurShrink));
+  halfB.setSize(Math.ceil(bufferW / blurShrink), Math.ceil(bufferH / blurShrink));
   bloom?.setSize(bufferW, bufferH);
   hBlur.uniforms.texel.value.set(1 / bufferW, 0);
   vBlur.uniforms.texel.value.set(0, 1 / bufferH);
+  FOCUS.viewHeight.value = bufferH;
 
   fitShadow();
   keepHeroOnScreen();
@@ -981,6 +989,68 @@ sound.locator = (at) => {
   return { pan: heard.x, near: 1 / (1 + d * 0.18) };
 };
 
+/** Switches for the benchmark (?bench, src/bench.ts): each one leaves a part of the frame out so its cost can be told apart. */
+const drawParts = { blur: true, bloom: true };
+
+/** Draws one frame: the scene, the bloom of its highlights, then the miniature blur and the grade onto the canvas. */
+function drawFrame(dt: number) {
+  // Training shows the whole meadow sharp, so every source and the scarecrow read clearly.
+  const blur = tiltShift && !combat.training && drawParts.blur;
+  // Set before the scene is drawn: the ground reads the focus too, to skip fine detail where the blur will hide it.
+  FOCUS.strength.value = blur ? BLUR_STRENGTH : 0;
+  if (blur) {
+    projected.copy(hero.root.position).project(camera);
+    focusY += ((projected.y + 1) / 2 - focusY) * Math.min(1, dt * 4);
+    FOCUS.focus.value = focusY;
+  }
+  renderer.setRenderTarget(sceneTarget);
+  renderer.render(scene, camera);
+  if (drawParts.bloom) bloom?.render(renderer, sceneTarget.texture);
+  if (blur) {
+    const steps: Array<[THREE.ShaderMaterial, THREE.Texture, THREE.WebGLRenderTarget]> = [
+      [shrink, sceneTarget.texture, halfA],
+      [hBlur, halfA.texture, halfB],
+      [vBlur, halfB.texture, halfA],
+    ];
+    for (const [pass, from, to] of steps) {
+      pass.uniforms.tDiffuse.value = from;
+      blurQuad.material = pass;
+      renderer.setRenderTarget(to);
+      blurQuad.render(renderer);
+    }
+  }
+  // With the miniature off the final pass still runs at strength 0: a plain copy that grades and tone maps.
+  final.uniforms.time.value = (final.uniforms.time.value + dt) % 10;
+  final.uniforms.tDiffuse.value = sceneTarget.texture;
+  renderer.setRenderTarget(null);
+  finalQuad.render(renderer);
+}
+
+// ?bench measures what each part of the frame costs on this device (src/bench.ts); it starts once the meadow has settled.
+const bench = BENCH
+  ? new Bench({
+      renderer,
+      scene,
+      sun,
+      draw: () => drawFrame(0),
+      parts: drawParts,
+      scale: (factor) => {
+        benchScale = factor;
+        fitCamera();
+      },
+      blurShrink: (by) => {
+        blurShrink = by;
+        fitCamera();
+      },
+      describe: () => `${LOOK} look, ${quality.tier} quality (${quality.reason}; ${signals.cores ?? '?'} cores, ${signals.memory ?? '?'} GB), ${sceneTarget.width}×${sceneTarget.height} px, ${sceneTarget.samples}× antialiasing\n${quality.renderer}`,
+    })
+  : null;
+if (bench) {
+  quality.auto = false;
+  (window as unknown as { cirquimiaBench: Bench }).cirquimiaBench = bench;
+  setTimeout(() => void bench.run(), 2500);
+}
+
 renderer.setAnimationLoop((time) => {
   clock.update(time);
   refitIfStale();
@@ -1014,25 +1084,7 @@ renderer.setAnimationLoop((time) => {
   aimReticle(dt);
   ink.update(dt);
 
-  renderer.setRenderTarget(sceneTarget);
-  renderer.render(scene, camera);
-  bloom?.render(renderer, sceneTarget.texture);
-  // Training shows the whole meadow sharp, so every source and the scarecrow read clearly.
-  const blur = tiltShift && !combat.training;
-  if (blur) {
-    projected.copy(hero.root.position).project(camera);
-    focusY += ((projected.y + 1) / 2 - focusY) * Math.min(1, dt * 4);
-    hBlur.uniforms.focus.value = vBlur.uniforms.focus.value = focusY;
-    hBlur.uniforms.tDiffuse.value = sceneTarget.texture;
-    renderer.setRenderTarget(blurTarget);
-    hQuad.render(renderer);
-  }
-  // With the miniature off the vertical pass still runs at strength 0: a plain copy that tone maps.
-  vBlur.uniforms.strength.value = blur ? BLUR_STRENGTH : 0;
-  vBlur.uniforms.time.value = (vBlur.uniforms.time.value + dt) % 10;
-  vBlur.uniforms.tDiffuse.value = blur ? blurTarget.texture : sceneTarget.texture;
-  renderer.setRenderTarget(null);
-  vQuad.render(renderer);
+  if (!bench?.running) drawFrame(dt);
   if (snapWanted) {
     snapWanted(takeSnapshot());
     snapWanted = null;
