@@ -19,7 +19,7 @@ import { Spells } from './spells';
 import { Combat, HERO_INK, letterPractice, showHitMe, type Difficulty } from './combat';
 import { Reticle } from './aim';
 import { dummyOf, spawnOf, type Kind } from './generator';
-import { GLADE } from './look';
+import { DIORAMA, GLADE, RICH } from './look';
 import { Bloom } from './glade';
 import { LANG, t } from './i18n';
 import { showMissingSource } from './missing';
@@ -39,7 +39,7 @@ import { mountSoundButton } from './soundButton';
 import { AZIMUTH, FOV, INSET_Y, frameCamera, playAreaFor, tapLimitX, walkable } from './playArea';
 
 // "Bruma" palette: muted, cool blue-green morning light. Glade: warm late-afternoon haze.
-const SKY = new THREE.Color(GLADE ? '#e3d6b4' : '#c9d3d1');
+const SKY = new THREE.Color(DIORAMA ? '#a9a290' : GLADE ? '#e3d6b4' : '#c9d3d1');
 const isTouch = matchMedia('(pointer: coarse)').matches;
 
 // No canvas MSAA: the scene is drawn into a multisampled target and only a fullscreen quad reaches the canvas.
@@ -60,18 +60,20 @@ const initial = SETTINGS[quality.tier];
 renderer.setPixelRatio(Math.min(devicePixelRatio, initial.pixelRatio));
 renderer.shadowMap.enabled = initial.shadows;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = GLADE ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
-renderer.toneMappingExposure = GLADE ? 0.95 : 1.05;
+renderer.toneMapping = RICH ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
+renderer.toneMappingExposure = DIORAMA ? 1.12 : GLADE ? 0.95 : 1.05;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = SKY;
 scene.fog = new THREE.Fog(SKY, 30, 70);
 
-scene.add(GLADE ? new THREE.HemisphereLight('#d9e4f2', '#5a4a2a', 0.85) : new THREE.HemisphereLight('#e4eef0', '#4f5f5a', 1.5));
+// Diorama: little fill and a hard, high-contrast sun, like a model photographed outdoors.
+scene.add(DIORAMA ? new THREE.HemisphereLight('#c4d2e8', '#3d3222', 0.5) : GLADE ? new THREE.HemisphereLight('#d9e4f2', '#5a4a2a', 0.85) : new THREE.HemisphereLight('#e4eef0', '#4f5f5a', 1.5));
 // Glade's sun is low and golden: longer, softer shadows that model every tuft and stone.
-const sun = new THREE.DirectionalLight(GLADE ? '#ffdaa8' : '#f2f4f0', GLADE ? 3.2 : 1.9);
-if (GLADE) sun.position.set(11, 9, 3);
+const sun = new THREE.DirectionalLight(DIORAMA ? '#fff0d8' : GLADE ? '#ffdaa8' : '#f2f4f0', DIORAMA ? 4.4 : GLADE ? 3.2 : 1.9);
+if (DIORAMA) sun.position.set(9, 11, -6);
+else if (GLADE) sun.position.set(11, 9, 3);
 else sun.position.set(8, 15, 6);
 sun.castShadow = initial.shadows;
 // Shadow sharpness is set as world units per shadow texel; fitCamera() sizes the shadow box to what
@@ -84,6 +86,7 @@ sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.03;
 // Same five shadow taps either way; Glade spreads them wider for a soft penumbra.
 if (GLADE) sun.shadow.radius = 3.5;
+if (DIORAMA) sun.shadow.radius = 1.6;
 scene.add(sun, sun.target);
 
 const world = new World(scene);
@@ -369,14 +372,23 @@ const blurTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType
 const hBlur = new THREE.ShaderMaterial(tiltShiftShader('horizontal'));
 const vBlur = new THREE.ShaderMaterial(tiltShiftShader('vertical'));
 // Glade grades the final pass and adds a soft bloom of the sunlit highlights.
-const bloom = GLADE ? new Bloom(FullScreenQuad) : null;
+const bloom = RICH ? new Bloom(FullScreenQuad) : null;
 if (bloom) {
-  vBlur.defines.GRADE = '';
+  vBlur.defines[DIORAMA ? 'GRADE_DIORAMA' : 'GRADE'] = '';
   vBlur.defines.BLOOM = '';
   vBlur.uniforms.tBloom = { value: bloom.texture };
 }
 const hQuad = new FullScreenQuad(hBlur);
 const vQuad = new FullScreenQuad(vBlur);
+// Diorama: a thin sharp band and a much wider blur, the shallow focus of a close-up lens.
+if (DIORAMA) {
+  for (const pass of [hBlur, vBlur]) {
+    pass.defines.WIDE = '';
+    pass.uniforms.strength.value = 4.6;
+    pass.uniforms.band.value = 0.055;
+    pass.uniforms.ramp.value = 0.3;
+  }
+}
 const BLUR_STRENGTH = vBlur.uniforms.strength.value;
 
 // The share card shows the meadow the match was won in: a square around the alchemist, copied from the
@@ -1012,6 +1024,7 @@ renderer.setAnimationLoop((time) => {
   }
   // With the miniature off the vertical pass still runs at strength 0: a plain copy that tone maps.
   vBlur.uniforms.strength.value = blur ? BLUR_STRENGTH : 0;
+  vBlur.uniforms.time.value = (vBlur.uniforms.time.value + dt) % 10;
   vBlur.uniforms.tDiffuse.value = blur ? blurTarget.texture : sceneTarget.texture;
   renderer.setRenderTarget(null);
   vQuad.render(renderer);

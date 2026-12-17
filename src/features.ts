@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { dentBase, heightAt, mulberry32 } from './noise';
 import type { Obstacle } from './meadow';
 import type { Feature, Kind, Layout } from './generator';
-import { GLADE, leafTint, stoneTint } from './look';
+import { DIORAMA, GLADE, RICH, leafTint, stoneTint } from './look';
 import { stylize } from './glade';
 
 const dummy = new THREE.Object3D();
@@ -344,7 +344,9 @@ function estanque(f: Feature, c: Ctx) {
   const water = new THREE.Mesh(
     geo,
     // Clear lagoon blue rather than murky green, so it reads as open water you can draw from.
-    GLADE
+    DIORAMA
+      ? new THREE.MeshLambertMaterial({ color: '#6f8f96', emissive: '#27464f', emissiveIntensity: 0.35, transparent: true, opacity: 0.9 })
+      : GLADE
       ? new THREE.MeshLambertMaterial({ color: '#79b7b0', emissive: '#2f7a7c', emissiveIntensity: 0.4, transparent: true, opacity: 0.86 })
       : new THREE.MeshLambertMaterial({ color: '#8fc4d2', emissive: '#4b8ea2', emissiveIntensity: 0.45, transparent: true, opacity: 0.84 }),
   );
@@ -698,7 +700,7 @@ export function buildFeatures(layout: Layout, obstacles: Obstacle[]): BuiltFeatu
     rand: Math.random,
     obstacles,
     group,
-    stones: GLADE
+    stones: RICH
       ? new Batch(new RoundedBoxGeometry(1, 1, 1, 1, 0.1), stylize(lambert(), { paint: { scale: 3, amount: 0.3 } }), stoneTint)
       : new Batch(new THREE.BoxGeometry(1, 1, 1), lambert(), stoneTint),
     wood: new Batch(new THREE.CylinderGeometry(0.5, 0.5, 1, 6), lambert()),
@@ -706,14 +708,14 @@ export function buildFeatures(layout: Layout, obstacles: Obstacle[]): BuiltFeatu
     metal: new Batch(new THREE.BoxGeometry(1, 1, 1), lambert()),
     crystals: new Batch(new THREE.OctahedronGeometry(0.5, 0), lambert({ emissive: '#2c6f68', emissiveIntensity: 0.9 })),
     embers: new Batch(new THREE.DodecahedronGeometry(0.5, 0), lambert({ emissive: '#c4421c', emissiveIntensity: 0.9 })),
-    bushes: GLADE
+    bushes: RICH
       ? new Batch(
           new THREE.IcosahedronGeometry(0.5, 1),
           stylize(lambert({ flatShading: false }), { paint: { scale: 4, amount: 0.5 } }),
           leafTint,
         )
       : new Batch(new THREE.IcosahedronGeometry(0.5, 0), lambert()),
-    rubble: new Batch(new THREE.DodecahedronGeometry(0.5, 0), GLADE ? stylize(lambert(), { paint: { scale: 3, amount: 0.3 } }) : lambert(), stoneTint),
+    rubble: new Batch(new THREE.DodecahedronGeometry(0.5, 0), RICH ? stylize(lambert(), { paint: { scale: 3, amount: 0.3 } }) : lambert(), stoneTint),
     reeds: new Batch(new THREE.ConeGeometry(0.025, 0.55, 3).translate(0, 0.27, 0), lambert()),
     pads: new Batch(new THREE.CylinderGeometry(0.11, 0.11, 0.01, 6), lambert()),
     ribbons: [],
