@@ -37,6 +37,7 @@ import { mountLeaderboard } from './leaderboard/ui';
 import { Runs } from './leaderboard/client';
 import { chime, fizzle, inkSound, sound } from './audio';
 import { mountSoundButton } from './soundButton';
+import { guardZoom } from './zoomGuard';
 import { AZIMUTH, FOV, INSET_Y, frameCamera, playAreaFor, tapLimitX, walkable } from './playArea';
 
 // "Bruma" palette: muted, cool blue-green morning light. Glade: warm late-afternoon haze.
@@ -855,6 +856,7 @@ for (const type of ['selectstart', 'dragstart', 'contextmenu']) {
   });
 }
 document.addEventListener('gesturestart', (e) => e.preventDefault());
+guardZoom();
 // iOS ignores touch-action inside in-app browser sheets and hands an unclaimed drag to the sheet (dismiss/move) or
 // the page scroller. Claiming every touch on the canvas, and any drag outside a scrollable panel, keeps strokes ours.
 const claimTouch = (e: TouchEvent) => e.cancelable && e.preventDefault();
