@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { heightAt, mulberry32, patchAt } from './noise';
 import { setGroundSurface } from './seat';
 import { GROUND_CELL, toScreenAligned, toWorld, type GenParams, type GroundPaint, type Layout } from './generator';
-import { GLADE } from './look';
+import { DIORAMA, GLADE, RICH } from './look';
+import { groundDetail, rockGeometry, surfaceDetail } from './diorama';
 import { stylize } from './glade';
 import { withFade } from './treeFade';
 
@@ -21,6 +22,12 @@ export interface Obstacle {
 
 const WORLD_SIZE = 90;
 const SCATTER_RADIUS = 34;
+
+/** A fixed 0..1 value per spot, for choices that must not draw from the meadow's random stream. */
+function gHash(x: number, z: number): number {
+  const s = Math.sin(x * 91.7 + z * 47.3) * 15731.743;
+  return s - Math.floor(s);
+}
 
 const dummy = new THREE.Object3D();
 const color = new THREE.Color();
@@ -58,13 +65,15 @@ function buildGladeGround(seed: number, paint: GroundPaint, obstacles: Obstacle[
   const pos = geo.attributes.position;
   const step = WORLD_SIZE / segments;
   const colors = new Float32Array(pos.count * 3);
-  const light = new THREE.Color('#74a04a');
-  const dark = new THREE.Color('#386530');
-  const dry = new THREE.Color('#a7a35e');
-  const dirt = new THREE.Color('#a08d6a');
-  const burnt = new THREE.Color('#544c3c');
-  const wet = new THREE.Color('#4d7444');
-  const shade = new THREE.Color('#22381f');
+  // Diorama: late-summer meadow, green with straw where it is driest, over dark earth and a brown trail.
+  const light = new THREE.Color(DIORAMA ? '#8d9450' : '#74a04a');
+  const dark = new THREE.Color(DIORAMA ? '#566a34' : '#386530');
+  const dry = new THREE.Color(DIORAMA ? '#b9a566' : '#a7a35e');
+  const dirt = new THREE.Color(DIORAMA ? '#80684c' : '#a08d6a');
+  const burnt = new THREE.Color(DIORAMA ? '#2e2a26' : '#544c3c');
+  const wet = new THREE.Color(DIORAMA ? '#4c6e36' : '#4d7444');
+  const shade = new THREE.Color(DIORAMA ? '#1f2a16' : '#22381f');
+  const bareness = new Float32Array(pos.count);
   // Colour noise has its own stream so the vertex jitter, and with it the terrain, matches Bruma exactly.
   const tone = mulberry32(seed ^ 0x70e);
   for (let i = 0; i < pos.count; i++) {
@@ -74,9 +83,10 @@ function buildGladeGround(seed: number, paint: GroundPaint, obstacles: Obstacle[
     const patch = patchAt(x, z);
     color.copy(dark).lerp(light, patch);
     if (patch > 0.75) color.lerp(dry, (patch - 0.75) * 2.2);
-    color.lerp(wet, paint.wetAt(x, z) * 0.35);
+    color.lerp(wet, paint.wetAt(x, z) * (DIORAMA ? 0.7 : 0.35));
     color.lerp(dirt, paint.dirtAt(x, z) * 0.9);
     color.lerp(burnt, paint.scorchAt(x, z) * 0.7);
+    bareness[i] = Math.min(1, paint.dirtAt(x, z) + paint.scorchAt(x, z) * 0.6);
     let occlusion = 0;
     for (const o of obstacles) {
       const d = Math.hypot(o.x - x, o.z - z) / (o.r * 2.4 + 0.25);
@@ -89,7 +99,9 @@ function buildGladeGround(seed: number, paint: GroundPaint, obstacles: Obstacle[
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   setGroundSurface(pos.array, segments, WORLD_SIZE);
-  const mesh = new THREE.Mesh(geo, stylize(soft({ vertexColors: true }), { paint: { scale: 1.3, amount: 0.45 } }));
+  geo.setAttribute('bare', new THREE.BufferAttribute(bareness, 1));
+  const mat = DIORAMA ? groundDetail(soft({ vertexColors: true })) : stylize(soft({ vertexColors: true }), { paint: { scale: 1.3, amount: 0.45 } });
+  const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -249,7 +261,7 @@ export function buildSolids(layout: Layout, params: GenParams, paint: GroundPain
   const wood = forestEdge(layout, paint);
   treeSpots.push(...wood.filter(([x, z]) => treeSpots.every(([tx, tz]) => (tx - x) ** 2 + (tz - z) ** 2 > 0.8)));
   // Every tree part can fade (src/treeFade.ts) when someone walks behind it.
-  const trunk = withFade(instanced(new THREE.CylinderGeometry(0.12, 0.18, 1, 5), lambert({ color: GLADE ? '#6b5038' : '#5c4f48' }), treeSpots.length, { cast: true }));
+  const trunk = withFade(instanced(new THREE.CylinderGeometry(0.12, 0.18, 1, 5), DIORAMA ? surfaceDetail(soft({ color: '#3f3329' }), 14, 0.8) : lambert({ color: GLADE ? '#6b5038' : '#5c4f48' }), treeSpots.length, { cast: true }));
   const pineLow = withFade(instanced(new THREE.ConeGeometry(0.9, 1.5, 6), lambert(), treeSpots.length, { cast: true }));
   const pineHigh = withFade(instanced(new THREE.ConeGeometry(0.65, 1.2, 6), lambert(), treeSpots.length, { cast: true }));
   const round = withFade(instanced(new THREE.IcosahedronGeometry(0.85, 0), lambert(), treeSpots.length, { cast: true }));
@@ -257,7 +269,7 @@ export function buildSolids(layout: Layout, params: GenParams, paint: GroundPain
   // They carry a painted leaf-clump texture.
   const PUFFS = 7;
   const puffMat = stylize(soft({ vertexColors: true }), { paint: { scale: 3.4, amount: 0.6 } });
-  const puffs = GLADE
+  const puffs = RICH
     ? withFade(instanced(shadeByHeight(new THREE.IcosahedronGeometry(0.5, 1), -0.5, 0.5, 0.5, 1.2), puffMat, treeSpots.length * PUFFS, { cast: true, receive: true }))
     : null;
   const puffRand = mulberry32(layout.seedNum ^ 0x9a1d);
@@ -268,7 +280,7 @@ export function buildSolids(layout: Layout, params: GenParams, paint: GroundPain
     const y = heightAt(x, z);
     const s = 0.8 + rand() * 0.6;
     // Glade is mostly broadleaf; the draw stays the same so a seed keeps its layout in both looks.
-    const isPine = rand() < (GLADE ? 0.15 : 0.5);
+    const isPine = rand() < (DIORAMA ? 0.3 : GLADE ? 0.15 : 0.5);
     const trunkH = isPine ? 0.7 : 1.1;
     dummy.position.set(x, y + (trunkH * s) / 2, z);
     dummy.rotation.set(0, rand() * Math.PI, 0);
@@ -276,7 +288,7 @@ export function buildSolids(layout: Layout, params: GenParams, paint: GroundPain
     setInstance(trunk, i);
     dummy.scale.setScalar(s);
     if (isPine) {
-      const green = color.set(GLADE ? '#476b3c' : '#3f5a57').offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.06).getHex();
+      const green = color.set(DIORAMA ? '#34523a' : GLADE ? '#476b3c' : '#3f5a57').offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.06).getHex();
       dummy.position.set(x, y + (trunkH + 0.6) * s, z);
       setInstance(pineLow, pines, green);
       dummy.position.set(x, y + (trunkH + 1.35) * s, z);
@@ -296,7 +308,7 @@ export function buildSolids(layout: Layout, params: GenParams, paint: GroundPain
         dummy.position.set(x + Math.cos(a) * d, cy + lift * s, z + Math.sin(a) * d);
         dummy.rotation.set(puffRand() * 3, puffRand() * 3, 0);
         dummy.scale.set(ps, ps * 0.85, ps);
-        setInstance(puffs, puffCount++, color.set('#6e9a42').offsetHSL(hue + (puffRand() - 0.5) * 0.03, 0, lum + (puffRand() - 0.5) * 0.1).getHex());
+        setInstance(puffs, puffCount++, color.set(DIORAMA ? '#56803a' : '#6e9a42').offsetHSL(hue + (puffRand() - 0.5) * 0.03, 0, lum + (puffRand() - 0.5) * 0.1).getHex());
       }
     } else {
       dummy.position.set(x, y + (trunkH + 0.55) * s, z);
@@ -315,14 +327,14 @@ export function buildSolids(layout: Layout, params: GenParams, paint: GroundPain
 
   // Loose rocks.
   const rockSpots = scatter(rand, Math.round(40 * params.rocas), 1.5, (x, z) => clearOfSpawn(x, z) && !onFeature(layout, paint, x, z, 0.3) && clearOfObstacles(x, z, 0.8));
-  const rockMat = GLADE ? stylize(lambert(), { paint: { scale: 2.6, amount: 0.3 } }) : lambert();
-  const rocks = instanced(new THREE.DodecahedronGeometry(0.4, 0), rockMat, rockSpots.length, { cast: true, receive: true });
+  const rockMat = DIORAMA ? surfaceDetail(soft(), 9, 1) : GLADE ? stylize(lambert(), { paint: { scale: 2.6, amount: 0.3 } }) : lambert();
+  const rocks = instanced(DIORAMA ? rockGeometry(0.4) : new THREE.DodecahedronGeometry(0.4, 0), rockMat, rockSpots.length, { cast: true, receive: true });
   rockSpots.forEach(([x, z], i) => {
     const s = 0.5 + rand() * 1.0;
     dummy.position.set(x, heightAt(x, z) + 0.08 * s, z);
     dummy.rotation.set(rand() * 0.6, rand() * Math.PI, rand() * 0.6);
     dummy.scale.set(s * (0.9 + rand() * 0.5), s * (0.5 + rand() * 0.3), s * (0.9 + rand() * 0.5));
-    setInstance(rocks, i, color.set(GLADE ? '#b8a888' : '#8c9496').offsetHSL(0, 0, (rand() - 0.5) * 0.12).getHex());
+    setInstance(rocks, i, color.set(DIORAMA ? '#807a70' : GLADE ? '#b8a888' : '#8c9496').offsetHSL(0, 0, (rand() - 0.5) * 0.12).getHex());
     if (s > 0.8) obstacles.push({ x, z, r: 0.35 * s });
   });
   group.add(rocks);
@@ -337,8 +349,8 @@ export function buildCover(layout: Layout, params: GenParams, paint: GroundPaint
     obstacles.every((o) => (o.x - x) ** 2 + (o.z - z) ** 2 > (o.r + pad) ** 2);
   const bare = (x: number, z: number) => paint.dirtAt(x, z) * 0.9 + paint.scorchAt(x, z) * 0.85 + paint.waterAt(x, z);
 
-  group.add(GLADE ? buildGladeGround(layout.seedNum, paint, obstacles) : buildGround(layout.seedNum, paint));
-  if (GLADE) {
+  group.add(RICH ? buildGladeGround(layout.seedNum, paint, obstacles) : buildGround(layout.seedNum, paint));
+  if (RICH) {
     buildGladeCover(group, layout, params, bare, paint);
     return group;
   }
@@ -416,12 +428,15 @@ function buildGladeCover(
   const bladeMat = stylize(soft({ vertexColors: true }), { paint: { scale: 0.9, amount: 0.25 } });
   const blades = instanced(bladeGeo, bladeMat, tuftSpots.length * PER_TUFT);
   blades.userData.thinnable = true;
-  const root = new THREE.Color('#386a2e');
-  const tip = new THREE.Color('#8fb655');
+  const root = new THREE.Color(DIORAMA ? '#4d5a2a' : '#386a2e');
+  const tip = new THREE.Color(DIORAMA ? '#c3b76e' : '#8fb655');
+  // Diorama: fresh green clumps among the straw, most where it is damp.
+  const weed = new THREE.Color('#5c8a38');
   let n = 0;
   for (const [tx, tz] of tuftSpots) {
     const patch = patchAt(tx, tz);
     const big = 0.8 + rand() * 0.7;
+    const green = DIORAMA && gHash(tx, tz) < 0.45 - patch * 0.3 + paint.wetAt(tx, tz) * 0.8;
     for (let k = 0; k < PER_TUFT; k++) {
       const a = rand() * Math.PI * 2;
       const d = rand() * 0.09 * big;
@@ -431,7 +446,9 @@ function buildGladeCover(
       // Lean away from the tuft centre, like a clump that has fanned out.
       dummy.rotation.set(Math.sin(a) * (0.25 + rand() * 0.35), rand() * Math.PI, -Math.cos(a) * (0.25 + rand() * 0.35));
       dummy.scale.set(big, big * (0.7 + rand() * 0.6), big);
-      setInstance(blades, n++, color.copy(root).lerp(tip, patch * 0.6 + rand() * 0.3).getHex());
+      color.copy(root).lerp(tip, patch * 0.6 + rand() * 0.3);
+      if (green) color.lerp(weed, 0.75);
+      setInstance(blades, n++, color.getHex());
     }
   }
   blades.count = n;
@@ -447,11 +464,14 @@ function buildGladeCover(
     { head: 'round', colors: ['#5f86d9', '#7a9ae6'], size: 0.65, stem: 0.75 }, // cornflowers
     { head: 'round', colors: ['#e9a4c0', '#f0b8cf'], size: 0.75, stem: 0.8 }, // clover pink
   ];
+  // Diorama: only small white and pale yellow heads, and fewer of them.
+  if (DIORAMA) KINDS.splice(0, KINDS.length, { head: 'round', colors: ['#f1eee2', '#fbf8ee'], size: 0.6, stem: 0.7 }, { head: 'round', colors: ['#e6d79a'], size: 0.5, stem: 0.6 });
+  const few = DIORAMA ? 0.6 : 1;
   const grows = (x: number, z: number) => bare(x, z) < 0.15 && paint.wetAt(x, z) < 0.5;
   const blooms: Array<{ x: number; z: number; kind: Bloom }> = [];
   const drifts = [
-    ...scatter(rand, Math.round(70 * params.flores), 1.2, grows),
-    ...scatter(rand, Math.round(150 * params.flores), 0, grows).map(([x, z]): [number, number] => [x * 0.32, z * 0.32]),
+    ...scatter(rand, Math.round(70 * few * params.flores), 1.2, grows),
+    ...scatter(rand, Math.round(150 * few * params.flores), 0, grows).map(([x, z]): [number, number] => [x * 0.32, z * 0.32]),
   ];
   for (const [dx, dz] of drifts) {
     const kind = KINDS[Math.floor(rand() * KINDS.length)];
@@ -465,9 +485,9 @@ function buildGladeCover(
       if (grows(x, z)) blooms.push({ x, z, kind });
     }
   }
-  for (const [x, z] of scatter(rand, Math.round(500 * params.flores), 0, grows)) blooms.push({ x, z, kind: KINDS[1 + Math.floor(rand() * 5)] });
+  for (const [x, z] of scatter(rand, Math.round(500 * few * params.flores), 0, grows)) blooms.push({ x, z, kind: KINDS[DIORAMA ? Math.floor(rand() * KINDS.length) : 1 + Math.floor(rand() * 5)] });
 
-  const stems = instanced(new THREE.CylinderGeometry(0.012, 0.014, 0.3, 3, 1, true).translate(0, 0.15, 0), lambert({ color: '#5c8a3a' }), blooms.length);
+  const stems = instanced(new THREE.CylinderGeometry(0.012, 0.014, 0.3, 3, 1, true).translate(0, 0.15, 0), lambert({ color: DIORAMA ? '#6b6a3c' : '#5c8a3a' }), blooms.length);
   const heads = {
     round: instanced(new THREE.IcosahedronGeometry(0.065, 0), soft(), blooms.length),
     cup: instanced(new THREE.CylinderGeometry(0.08, 0.03, 0.06, 6).translate(0, 0.03, 0), soft(), blooms.length),

@@ -3,7 +3,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { dentBase, heightAt, mulberry32 } from './noise';
 import type { Obstacle } from './meadow';
 import type { Feature, Kind, Layout } from './generator';
-import { GLADE, leafTint, stoneTint } from './look';
+import { DIORAMA, GLADE, RICH, leafTint, stoneTint } from './look';
+import { rockGeometry, surfaceDetail, waterSurface } from './diorama';
 import { stylize } from './glade';
 
 const dummy = new THREE.Object3D();
@@ -332,6 +333,47 @@ function along(c: Ctx, x: number, z: number, ax: number, az: number, length: num
 }
 
 /** A still pond in its own hollow, with reeds, lily pads and shore stones. The water itself is not walkable. */
+/** Diorama's living water surface; every pond shares the one clock. */
+function ripple(c: Ctx) {
+  const { mat, time } = waterSurface(new THREE.MeshLambertMaterial({ transparent: true }));
+  c.animators.push((t) => (time.value = t));
+  return mat;
+}
+
+let glowMap: THREE.Texture | null = null;
+/** A soft round falloff, bright in the middle and gone well before the rim. */
+function glowTexture(): THREE.Texture {
+  if (glowMap) return glowMap;
+  const SIZE = 64;
+  const data = new Uint8Array(SIZE * SIZE * 4);
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const d = Math.min(1, Math.hypot(x + 0.5 - SIZE / 2, y + 0.5 - SIZE / 2) / (SIZE / 2));
+      const v = Math.round(255 * (1 - d) ** 2.2);
+      data.set([v, v, v, 255], (y * SIZE + x) * 4);
+    }
+  }
+  glowMap = new THREE.DataTexture(data, SIZE, SIZE);
+  glowMap.magFilter = THREE.LinearFilter;
+  glowMap.needsUpdate = true;
+  return glowMap;
+}
+
+/** Diorama: the fire lights the ground around it, a warm pool that flickers, so it is found at a glance. */
+function fireGlow(f: Feature, c: Ctx) {
+  const glow = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: glowTexture(), color: '#ff9a4a', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.6 }),
+  );
+  glow.position.set(f.x, heightAt(f.x, f.z) + 0.1, f.z);
+  const size = 1.9 * FIRE;
+  glow.scale.setScalar(size);
+  glow.renderOrder = 1;
+  c.group.add(glow);
+  const phase = c.rand() * 10;
+  if (f.animated) c.animators.push((t) => glow.scale.setScalar(size * (1 + Math.sin(t * 9 + phase) * 0.05 + Math.sin(t * 15.3 + phase) * 0.04)));
+}
+
 function estanque(f: Feature, c: Ctx) {
   const { rand } = c;
   const R = f.r * 0.85; // matches the dent carved in dentsFor()
@@ -344,7 +386,9 @@ function estanque(f: Feature, c: Ctx) {
   const water = new THREE.Mesh(
     geo,
     // Clear lagoon blue rather than murky green, so it reads as open water you can draw from.
-    GLADE
+    DIORAMA
+      ? ripple(c)
+      : GLADE
       ? new THREE.MeshLambertMaterial({ color: '#79b7b0', emissive: '#2f7a7c', emissiveIntensity: 0.4, transparent: true, opacity: 0.86 })
       : new THREE.MeshLambertMaterial({ color: '#8fc4d2', emissive: '#4b8ea2', emissiveIntensity: 0.45, transparent: true, opacity: 0.84 }),
   );
@@ -362,7 +406,8 @@ function estanque(f: Feature, c: Ctx) {
     new THREE.MeshBasicMaterial({ color: '#dcedee', transparent: true, opacity: 0.4, depthWrite: false }),
   );
   shallows.position.set(f.x, level + 0.004, f.z);
-  c.group.add(deep, shallows);
+  // Diorama's water shades its own depth and shore.
+  if (!DIORAMA) c.group.add(deep, shallows);
   // Whoever walks up to the water stops with their boots at its edge: the body (0.12 round) ends on the waterline.
   c.obstacles.push({ x: f.x, z: f.z, r: R * 0.92 - SHORE });
 
@@ -403,6 +448,8 @@ function estanque(f: Feature, c: Ctx) {
 /** A campfire sized to the alchemist (knee-high flames): stone ring, crossed logs, a log to sit on. */
 const FIRE = 0.5;
 
+const FLAME = DIORAMA ? 1.3 : 1;
+
 function fogata(f: Feature, c: Ctx) {
   const { rand } = c;
   for (let k = 0; k < 8; k++) {
@@ -437,6 +484,7 @@ function fogata(f: Feature, c: Ctx) {
   dummy.scale.set(0.24 * FIRE, 0.9 * FIRE, 0.24 * FIRE);
   c.wood.add('#6b5a4c');
   along(c, lx, lz, Math.cos(f.rot), Math.sin(f.rot), 0.9 * FIRE, 0.16 * FIRE);
+  if (DIORAMA) fireGlow(f, c);
   if (f.animated) addMotes(c, f, 10, 0.15 * FIRE, '#ffb36b', 0.7);
 }
 
@@ -698,22 +746,28 @@ export function buildFeatures(layout: Layout, obstacles: Obstacle[]): BuiltFeatu
     rand: Math.random,
     obstacles,
     group,
-    stones: GLADE
+    stones: DIORAMA
+      ? new Batch(new RoundedBoxGeometry(1, 1, 1, 2, 0.12), surfaceDetail(lambert({ flatShading: false }), 8, 1), stoneTint)
+      : GLADE
       ? new Batch(new RoundedBoxGeometry(1, 1, 1, 1, 0.1), stylize(lambert(), { paint: { scale: 3, amount: 0.3 } }), stoneTint)
       : new Batch(new THREE.BoxGeometry(1, 1, 1), lambert(), stoneTint),
-    wood: new Batch(new THREE.CylinderGeometry(0.5, 0.5, 1, 6), lambert()),
-    planks: new Batch(new THREE.BoxGeometry(1, 1, 1), lambert()),
+    wood: DIORAMA
+      ? new Batch(new THREE.CylinderGeometry(0.5, 0.5, 1, 10), surfaceDetail(lambert({ flatShading: false }), 13, 0.8))
+      : new Batch(new THREE.CylinderGeometry(0.5, 0.5, 1, 6), lambert()),
+    planks: new Batch(new THREE.BoxGeometry(1, 1, 1), DIORAMA ? surfaceDetail(lambert(), 13, 0.7) : lambert()),
     metal: new Batch(new THREE.BoxGeometry(1, 1, 1), lambert()),
     crystals: new Batch(new THREE.OctahedronGeometry(0.5, 0), lambert({ emissive: '#2c6f68', emissiveIntensity: 0.9 })),
     embers: new Batch(new THREE.DodecahedronGeometry(0.5, 0), lambert({ emissive: '#c4421c', emissiveIntensity: 0.9 })),
-    bushes: GLADE
+    bushes: RICH
       ? new Batch(
           new THREE.IcosahedronGeometry(0.5, 1),
           stylize(lambert({ flatShading: false }), { paint: { scale: 4, amount: 0.5 } }),
           leafTint,
         )
       : new Batch(new THREE.IcosahedronGeometry(0.5, 0), lambert()),
-    rubble: new Batch(new THREE.DodecahedronGeometry(0.5, 0), GLADE ? stylize(lambert(), { paint: { scale: 3, amount: 0.3 } }) : lambert(), stoneTint),
+    rubble: DIORAMA
+      ? new Batch(rockGeometry(0.5), surfaceDetail(lambert({ flatShading: false }), 8, 1), stoneTint)
+      : new Batch(new THREE.DodecahedronGeometry(0.5, 0), GLADE ? stylize(lambert(), { paint: { scale: 3, amount: 0.3 } }) : lambert(), stoneTint),
     reeds: new Batch(new THREE.ConeGeometry(0.025, 0.55, 3).translate(0, 0.27, 0), lambert()),
     pads: new Batch(new THREE.CylinderGeometry(0.11, 0.11, 0.01, 6), lambert()),
     ribbons: [],
@@ -788,7 +842,7 @@ export function buildFeatures(layout: Layout, obstacles: Obstacle[]): BuiltFeatu
         const k = fl.animated ? 1 + Math.sin(time * 11 + fl.phase) * 0.12 + Math.sin(time * 17 + fl.phase * 2) * 0.08 : 1;
         dummy.position.set(fl.x, fl.y, fl.z);
         dummy.rotation.set(fl.animated ? Math.sin(time * 5 + fl.phase) * 0.12 : 0, fl.phase, 0);
-        dummy.scale.set(fl.s, fl.s * k, fl.s);
+        dummy.scale.set(fl.s * FLAME, fl.s * k * FLAME, fl.s * FLAME);
         dummy.updateMatrix();
         flames.setMatrixAt(i, dummy.matrix);
       });

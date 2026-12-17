@@ -292,7 +292,7 @@ export function mountDevTools(world: World, onGenerated: () => void, quality: Qu
   // Visual style experiment: switching reloads with the other look.
   const lookRow = el('div', { class: 'dev-row' });
   lookRow.append(el('label', {}, t.dev.look));
-  for (const [name, label] of [['bruma', 'Bruma'], ['glade', 'Glade']] as const) {
+  for (const [name, label] of [['diorama', 'Diorama'], ['bruma', 'Bruma'], ['glade', 'Glade']] as const) {
     const button = el('button', { type: 'button', class: 'dev-toggle', 'aria-pressed': String(LOOK === name) }, label);
     button.addEventListener('click', () => LOOK !== name && setLook(name));
     lookRow.append(button);

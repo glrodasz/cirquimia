@@ -16,6 +16,8 @@ export function tiltShiftShader(direction: 'horizontal' | 'vertical') {
       focus: { value: 0.5 },
       band: { value: 0.1 },
       strength: { value: 2.2 },
+      ramp: { value: 0.4 },
+      time: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -29,16 +31,30 @@ export function tiltShiftShader(direction: 'horizontal' | 'vertical') {
       uniform float focus;
       uniform float band;
       uniform float strength;
+      uniform float ramp;
+      uniform float time;
       #ifdef BLOOM
         uniform sampler2D tBloom;
       #endif
       varying vec2 vUv;
       void main() {
-        float amount = smoothstep(band, band + 0.4, abs(vUv.y - focus)) * strength;
+        float amount = smoothstep(band, band + ramp, abs(vUv.y - focus)) * strength;
         if (amount == 0.0) {
           // Inside the focus band all nine taps land on the same texel: one fetch gives the same result.
           gl_FragColor = texture2D(tDiffuse, vUv);
         } else {
+          #ifdef WIDE
+            // Twice the taps at half the spacing: a wide blur with no gaps between samples.
+            vec2 half_ = texel * amount * 0.5;
+            vec4 wide = vec4(0.0);
+            float total = 0.0;
+            for (int i = -8; i <= 8; i++) {
+              float w = exp(-float(i * i) / 24.0);
+              wide += texture2D(tDiffuse, vUv + half_ * float(i)) * w;
+              total += w;
+            }
+            gl_FragColor = wide / total;
+          #else
           vec2 step = texel * amount;
           vec4 sum = texture2D(tDiffuse, vUv) * 0.1633;
           sum += (texture2D(tDiffuse, vUv - step) + texture2D(tDiffuse, vUv + step)) * 0.1531;
@@ -46,6 +62,7 @@ export function tiltShiftShader(direction: 'horizontal' | 'vertical') {
           sum += (texture2D(tDiffuse, vUv - 3.0 * step) + texture2D(tDiffuse, vUv + 3.0 * step)) * 0.0918;
           sum += (texture2D(tDiffuse, vUv - 4.0 * step) + texture2D(tDiffuse, vUv + 4.0 * step)) * 0.051;
           gl_FragColor = sum;
+          #endif
         }
         #ifdef BLOOM
           gl_FragColor.rgb += texture2D(tBloom, vUv).rgb * 0.55;
@@ -59,6 +76,18 @@ export function tiltShiftShader(direction: 'horizontal' | 'vertical') {
           vec2 v = vUv - 0.5;
           c *= 1.0 - dot(v, v) * 0.55;
           gl_FragColor.rgb = max(c, 0.0);
+        #endif
+        #ifdef GRADE_DIORAMA
+          vec3 d = gl_FragColor.rgb;
+          float dl = dot(d, vec3(0.2126, 0.7152, 0.0722));
+          // Faded print: cool shadows, warm lights, a heavy vignette and a little film grain.
+          d = mix(vec3(dl), d, 0.98);
+          d *= mix(vec3(0.95, 0.98, 1.03), vec3(1.04, 1.0, 0.94), smoothstep(0.02, 0.5, dl));
+          vec2 dv = vUv - 0.5;
+          d *= 1.0 - dot(dv, dv) * 0.6;
+          float grain = fract(sin(dot(vUv * 913.0 + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+          d *= 1.0 + grain * 0.07;
+          gl_FragColor.rgb = max(d, 0.0);
         #endif
         // Only active when drawing to the canvas (the last pass): tone mapping and sRGB output.
         #include <tonemapping_fragment>
