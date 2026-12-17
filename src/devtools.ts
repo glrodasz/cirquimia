@@ -203,7 +203,7 @@ function flags(): Array<[string, Flag[]]> {
           },
           actions: [restart('cirquimia.match')],
         },
-        { label: t.dev.flags.look, state: raw('cirquimia.look'), actions: [restart('cirquimia.look')] },
+        { label: t.dev.flags.look, state: raw('cirquimia.look.v2'), actions: [restart('cirquimia.look.v2')] },
         { label: t.dev.flags.lang, state: raw('cirquimia.lang'), actions: [restart('cirquimia.lang')] },
       ],
     ],
