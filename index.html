@@ -928,6 +928,10 @@
       #newgame :is(.opt, .play, .x):focus-visible { outline: 1px solid var(--g-red); outline-offset: 2px; }
       @media (hover: hover) { #newgame .opt:not([aria-pressed="true"]):hover { background: rgba(31,26,21,.06); } }
       @media (max-width: 559.98px) { #newgame .modes { grid-template-columns: 1fr; gap: 10px; } #newgame .card { padding: 16px 14px 14px; } #newgame h2 { margin-bottom: 10px; } #newgame .mode { padding: 12px; } #newgame .play { height: 44px; } }
+      /* A zoomed-in page (src/zoomGuard.ts): the menus fit the part of the page that is visible, so they can always be closed. */
+      html.zoomed :is(#newgame, #rank, #match-end, #dev-modal, #help, #gpu-notice) { inset: auto; top: var(--zoom-top); left: var(--zoom-left); width: var(--zoom-width); height: var(--zoom-height); box-sizing: border-box; }
+      html.zoomed :is(#newgame, #rank, #match-end, #dev-modal, #gpu-notice) { padding: 8px; }
+      html.zoomed :is(#newgame, #rank, #match-end) .card { max-height: calc(var(--zoom-height) - 16px); }
       /* The horde's wave rides on the time plaque: "Wave 3 · 2 left", then the hourglass and the clock. */
       #match-time .wave { display: flex; align-items: baseline; gap: 6px; margin-right: 6px; padding-right: 8px; border-right: 1px solid rgba(31,26,21,.35); font-variant-caps: small-caps; }
       #match-time .wave[hidden] { display: none; }
