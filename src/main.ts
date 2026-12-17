@@ -1042,7 +1042,7 @@ const bench = BENCH
         blurShrink = by;
         fitCamera();
       },
-      describe: () => `${LOOK} look, ${quality.tier} quality, ${sceneTarget.width}×${sceneTarget.height} px, ${sceneTarget.samples}× antialiasing\n${quality.renderer}`,
+      describe: () => `${LOOK} look, ${quality.tier} quality (${quality.reason}; ${signals.cores ?? '?'} cores, ${signals.memory ?? '?'} GB), ${sceneTarget.width}×${sceneTarget.height} px, ${sceneTarget.samples}× antialiasing\n${quality.renderer}`,
     })
   : null;
 if (bench) {

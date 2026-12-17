@@ -113,14 +113,16 @@ const VARIANTS: Variant[] = [
 ];
 
 const WARMUP = 4; // frames thrown away after each change: shaders compile, targets are rebuilt
-const MIN_FRAMES = 12;
-const MAX_FRAMES = 90;
-const BUDGET = 1200; // ms of measuring per variant
+const BATCH_MS = 150; // aim of one batch of frames
+const MAX_BATCH = 60; // frames
+const MIN_BATCHES = 5;
+const MAX_BATCHES = 12;
+const BUDGET = 1500; // ms of measuring per variant
 
 export interface BenchRow {
   name: string;
   ms: number;
-  /** Fastest frame: the least disturbed by whatever else the device was doing. */
+  /** Fastest batch: the least disturbed by whatever else the device was doing. */
   best: number;
   calls: number;
   triangles: number;
@@ -150,31 +152,37 @@ export class Bench {
     this.panel.addEventListener('pointerdown', (e) => e.stopPropagation());
   }
 
-  private frame(): number {
+  /**
+   * Draws `count` frames and waits for the graphics chip to finish them; the answer is the time per frame.
+   * Browsers round the clock (Safari to a whole millisecond), so a single fast frame cannot be timed: a batch can.
+   */
+  private frames(count: number): number {
     const gl = this.rig.renderer.getContext();
     const t0 = performance.now();
-    this.rig.draw();
+    for (let i = 0; i < count; i++) this.rig.draw();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    return performance.now() - t0;
+    return (performance.now() - t0) / count;
   }
 
   private measure(variant: Variant): BenchRow {
     const { renderer } = this.rig;
     const undo = variant.apply(this.rig);
-    for (let i = 0; i < WARMUP; i++) this.frame();
+    this.frames(WARMUP);
     renderer.info.reset();
-    this.frame();
+    const probe = this.frames(1);
     const calls = renderer.info.render.calls;
     const triangles = renderer.info.render.triangles;
+    // Batches long enough for the rounded clock to read them well, short enough for a slow device to finish.
+    const size = Math.max(1, Math.min(MAX_BATCH, Math.round(BATCH_MS / Math.max(probe, 0.5))));
     const times: number[] = [];
     let spent = 0;
-    while (times.length < MAX_FRAMES && (times.length < MIN_FRAMES || spent < BUDGET)) {
-      const ms = this.frame();
+    while (times.length < MAX_BATCHES && (times.length < MIN_BATCHES || spent < BUDGET)) {
+      const ms = this.frames(size);
       times.push(ms);
-      spent += ms;
+      spent += ms * size;
     }
     undo();
-    times.sort((a, b) => a - b);
+    times.sort((x, y) => x - y);
     return { name: variant.name, ms: times[times.length >> 1], best: times[0], calls, triangles };
   }
 
@@ -191,7 +199,7 @@ export class Bench {
       await new Promise((done) => requestAnimationFrame(done));
       this.rows.push(this.measure(variant));
     }
-    for (let i = 0; i < WARMUP; i++) this.frame(); // back to the full picture before the match goes on
+    this.frames(WARMUP); // back to the full picture before the match goes on
     renderer.info.autoReset = autoReset;
     this.running = false;
     this.panel.textContent = this.report();
