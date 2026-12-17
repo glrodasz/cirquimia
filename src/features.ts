@@ -344,18 +344,18 @@ let glowMap: THREE.Texture | null = null;
 /** A soft round falloff, bright in the middle and gone well before the rim. */
 function glowTexture(): THREE.Texture {
   if (glowMap) return glowMap;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext('2d')!;
-  const fade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  fade.addColorStop(0, '#fff');
-  fade.addColorStop(0.35, '#777');
-  fade.addColorStop(0.7, '#222');
-  fade.addColorStop(1, '#000');
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, 64, 64);
-  glowMap = new THREE.CanvasTexture(canvas);
-  glowMap.colorSpace = THREE.SRGBColorSpace;
+  const SIZE = 64;
+  const data = new Uint8Array(SIZE * SIZE * 4);
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const d = Math.min(1, Math.hypot(x + 0.5 - SIZE / 2, y + 0.5 - SIZE / 2) / (SIZE / 2));
+      const v = Math.round(255 * (1 - d) ** 2.2);
+      data.set([v, v, v, 255], (y * SIZE + x) * 4);
+    }
+  }
+  glowMap = new THREE.DataTexture(data, SIZE, SIZE);
+  glowMap.magFilter = THREE.LinearFilter;
+  glowMap.needsUpdate = true;
   return glowMap;
 }
 
@@ -836,8 +836,7 @@ export function buildFeatures(layout: Layout, obstacles: Obstacle[]): BuiltFeatu
       c.flames.length,
     );
     const tints = ['#ff9a45', '#ffc46b', '#fff0b0'];
-    // Diorama: flames brighter than white, so the bloom gives them a halo against the dark ground.
-    c.flames.forEach((_, i) => flames.setColorAt(i, color.set(tints[i % 3]).multiplyScalar(DIORAMA ? 2.6 : 1)));
+    c.flames.forEach((_, i) => flames.setColorAt(i, color.set(tints[i % 3])));
     const pose = (time: number) => {
       c.flames.forEach((fl, i) => {
         const k = fl.animated ? 1 + Math.sin(time * 11 + fl.phase) * 0.12 + Math.sin(time * 17 + fl.phase * 2) * 0.08 : 1;

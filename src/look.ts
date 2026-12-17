@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 /**
- * Visual style of the meadow. "Bruma" is the game's look; "Glade" is an experiment towards a warm,
- * painterly diorama (golden low sun, soft long shadows, lush grass tufts, wildflowers, fluffy crowns); "Diorama" is an
- * experiment towards a photographed scale model (textured dry ground, hard sun, deep shadows, a narrow focus band).
+ * Visual style of the meadow. "Diorama" is the game's look: a photographed scale model (textured ground, hard sun, deep shadows, a narrow focus
+ * band). "Bruma" is the earlier flat-shaded low-poly look; "Glade" is an experiment towards a warm,
+ * painterly diorama (golden low sun, soft long shadows, lush grass tufts, wildflowers, fluffy crowns).
  * Picked with ?look=diorama|glade|bruma, then the last choice; switching reloads the page.
  */
 export type LookName = 'bruma' | 'glade' | 'diorama';
@@ -11,15 +11,16 @@ export type LookName = 'bruma' | 'glade' | 'diorama';
 const isLook = (v: string | null): v is LookName => v === 'bruma' || v === 'glade' || v === 'diorama';
 
 const STORE = 'cirquimia.look';
+const DEFAULT: LookName = 'diorama';
 
 function pick(): LookName {
   const fromUrl = new URLSearchParams(location.search).get('look');
   if (isLook(fromUrl)) return fromUrl;
   try {
     const saved = localStorage.getItem(STORE);
-    return isLook(saved) ? saved : 'bruma';
+    return isLook(saved) ? saved : DEFAULT;
   } catch {
-    return 'bruma';
+    return DEFAULT;
   }
 }
 
