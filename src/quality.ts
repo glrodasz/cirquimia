@@ -15,7 +15,7 @@ export interface TierSettings {
   shadows: boolean;
   /** Multiplies the world units per shadow texel: bigger = smaller, blurrier shadow map. */
   shadowTexel: number;
-  /** Miniature (tilt-shift) blur: two fullscreen passes. */
+  /** Miniature (tilt-shift) blur: three half-size passes and a full-size one (src/tiltShift.ts). */
   tiltShift: boolean;
   /** Multiplies the grass and flower counts. */
   cover: number;
