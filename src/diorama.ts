@@ -73,8 +73,8 @@ export function groundDetail<M extends THREE.Material>(mat: M): M {
           float macro = gNoise( gp * 0.55 ) * 0.6 + gNoise( gp * 1.7 + 11.0 ) * 0.4;
           float mid = gNoise( gp * 5.0 ) * 0.6 + gNoise( gp * 12.0 ) * 0.4;
           // Dark soil shows through the straw in ragged patches, more of it where the ground is worn.
-          float soil = smoothstep( 0.46, 0.64, macro * 0.7 + mid * 0.3 + vBare * 0.12 );
-          diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.34, 0.3, 0.27 ), soil * 0.85 );
+          float soil = smoothstep( 0.52, 0.7, macro * 0.7 + mid * 0.3 + vBare * 0.12 );
+          diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.42, 0.33, 0.24 ), soil * 0.75 );
           float h = gRelief( gp );
           groundSlope = vec2( 0.0 );
           #ifndef DETAIL_LITE
@@ -191,4 +191,79 @@ export function surfaceDetail<M extends THREE.Material>(mat: M, scale: number, a
   const key = JSON.stringify(defines);
   mat.customProgramCacheKey = () => key;
   return mat;
+}
+
+/**
+ * Pond water for the Diorama look, patched into Lambert: dark and clear in the middle, pale green shallows, a thin
+ * wet line at the shore, slow ripples that tilt the normal and small sun glints that drift. `uv` is the disc's own
+ * (centre at 0.5), `time` is advanced by the caller.
+ */
+export function waterSurface<M extends THREE.Material>(mat: M): { mat: M; time: { value: number } } {
+  const time = { value: 0 };
+  mat.defines = { ...mat.defines, WATER_SURFACE: '', USE_UV: '' };
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.waterTime = time;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWaterPos;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWaterPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `#include <common>
+        uniform float waterTime;
+        varying vec3 vWaterPos;
+        float wHash( vec2 p ) {
+          vec3 q = fract( vec3( p.xyx ) * 0.1031 );
+          q += dot( q, q.yzx + 33.33 );
+          return fract( ( q.x + q.y ) * q.z );
+        }
+        float wNoise( vec2 x ) {
+          vec2 i = floor( x );
+          vec2 t = fract( x );
+          t = t * t * ( 3.0 - 2.0 * t );
+          return mix( mix( wHash( i ), wHash( i + vec2( 1, 0 ) ), t.x ), mix( wHash( i + vec2( 0, 1 ) ), wHash( i + vec2( 1, 1 ) ), t.x ), t.y );
+        }
+        float wRipple( vec2 p ) {
+          return wNoise( p * 3.2 + vec2( waterTime * 0.35, waterTime * 0.2 ) ) * 0.6 + wNoise( p * 7.5 - vec2( waterTime * 0.3, -waterTime * 0.45 ) ) * 0.4;
+        }
+        vec2 waterSlope;
+        float waterGlint;`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        /* glsl */ `#include <color_fragment>
+        {
+          vec2 wp = vWaterPos.xz;
+          float edge = length( vUv - 0.5 ) * 2.0;
+          float h = wRipple( wp );
+          float e = 0.03;
+          waterSlope = vec2( wRipple( wp + vec2( e, 0.0 ) ) - h, wRipple( wp + vec2( 0.0, e ) ) - h ) / e;
+          // The bottom shows through near the shore and is lost in the middle.
+          float depth = 1.0 - smoothstep( 0.35, 1.0, edge + ( h - 0.5 ) * 0.12 );
+          vec3 shallow = vec3( 0.22, 0.36, 0.3 );
+          vec3 deep = vec3( 0.03, 0.13, 0.19 );
+          diffuseColor.rgb = mix( shallow, deep, depth );
+          // Pebbles and weed on the bottom, only where it is shallow.
+          diffuseColor.rgb *= 1.0 - ( 1.0 - depth ) * smoothstep( 0.45, 0.7, wNoise( wp * 16.0 ) ) * 0.35;
+          float foam = smoothstep( 0.93, 0.99, edge + ( wNoise( wp * 9.0 + waterTime * 0.2 ) - 0.5 ) * 0.08 );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.6, 0.68, 0.62 ), foam * 0.5 );
+          diffuseColor.a = mix( 0.82, 0.96, depth );
+          // Sky caught on the ripple crests, and a scatter of sharp sun glints.
+          diffuseColor.rgb += vec3( 0.2, 0.27, 0.32 ) * smoothstep( 0.5, 0.85, h ) * 0.22;
+          waterGlint = smoothstep( 0.84, 0.88, wNoise( wp * 26.0 + vec2( waterTime * 0.8, waterTime * 0.5 ) ) * 0.5 + h * 0.5 );
+        }`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        /* glsl */ `#include <normal_fragment_maps>
+        normal = normalize( normal - ( viewMatrix * vec4( waterSlope.x, 0.0, waterSlope.y, 0.0 ) ).xyz * 0.07 );`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        /* glsl */ `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3( 1.2, 1.18, 1.1 ) * waterGlint;`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'water-surface';
+  return { mat, time };
 }

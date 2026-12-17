@@ -58,6 +58,6 @@ export function stoneTint(hex: THREE.ColorRepresentation): THREE.ColorRepresenta
 export function leafTint(hex: THREE.ColorRepresentation): THREE.ColorRepresentation {
   if (!RICH) return hex;
   color.set(hex).getHSL(hsl, SRGB);
-  if (DIORAMA) return color.setHSL(0.24 + (hsl.h - 0.4) * 0.2, 0.3, 0.27 + (hsl.l - 0.42) * 0.6, SRGB).getHex();
+  if (DIORAMA) return color.setHSL(0.26 + (hsl.h - 0.4) * 0.2, 0.42, 0.31 + (hsl.l - 0.42) * 0.6, SRGB).getHex();
   return color.setHSL(0.25 + (hsl.h - 0.4) * 0.3, 0.42, 0.42 + (hsl.l - 0.42) * 0.8, SRGB).getHex();
 }

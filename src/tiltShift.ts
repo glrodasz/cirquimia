@@ -80,9 +80,9 @@ export function tiltShiftShader(direction: 'horizontal' | 'vertical') {
         #ifdef GRADE_DIORAMA
           vec3 d = gl_FragColor.rgb;
           float dl = dot(d, vec3(0.2126, 0.7152, 0.0722));
-          // Faded print: less colour, cool shadows, warm lights, a heavy vignette and a little film grain.
-          d = mix(vec3(dl), d, 0.86);
-          d *= mix(vec3(0.9, 0.96, 1.06), vec3(1.05, 1.0, 0.92), smoothstep(0.02, 0.5, dl));
+          // Faded print: cool shadows, warm lights, a heavy vignette and a little film grain.
+          d = mix(vec3(dl), d, 0.98);
+          d *= mix(vec3(0.95, 0.98, 1.03), vec3(1.04, 1.0, 0.94), smoothstep(0.02, 0.5, dl));
           vec2 dv = vUv - 0.5;
           d *= 1.0 - dot(dv, dv) * 0.6;
           float grain = fract(sin(dot(vUv * 913.0 + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;

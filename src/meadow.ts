@@ -65,14 +65,14 @@ function buildGladeGround(seed: number, paint: GroundPaint, obstacles: Obstacle[
   const pos = geo.attributes.position;
   const step = WORLD_SIZE / segments;
   const colors = new Float32Array(pos.count * 3);
-  // Diorama: sun-bleached straw over dark earth, a gravel trail, olive only by the water.
-  const light = new THREE.Color(DIORAMA ? '#a88a52' : '#74a04a');
-  const dark = new THREE.Color(DIORAMA ? '#7d6a3e' : '#386530');
-  const dry = new THREE.Color(DIORAMA ? '#bda26c' : '#a7a35e');
-  const dirt = new THREE.Color(DIORAMA ? '#6f665c' : '#a08d6a');
+  // Diorama: late-summer meadow, green with straw where it is driest, over dark earth and a brown trail.
+  const light = new THREE.Color(DIORAMA ? '#8d9450' : '#74a04a');
+  const dark = new THREE.Color(DIORAMA ? '#566a34' : '#386530');
+  const dry = new THREE.Color(DIORAMA ? '#b9a566' : '#a7a35e');
+  const dirt = new THREE.Color(DIORAMA ? '#80684c' : '#a08d6a');
   const burnt = new THREE.Color(DIORAMA ? '#2e2a26' : '#544c3c');
-  const wet = new THREE.Color(DIORAMA ? '#56643a' : '#4d7444');
-  const shade = new THREE.Color(DIORAMA ? '#2c2618' : '#22381f');
+  const wet = new THREE.Color(DIORAMA ? '#4c6e36' : '#4d7444');
+  const shade = new THREE.Color(DIORAMA ? '#1f2a16' : '#22381f');
   const bareness = new Float32Array(pos.count);
   // Colour noise has its own stream so the vertex jitter, and with it the terrain, matches Bruma exactly.
   const tone = mulberry32(seed ^ 0x70e);
@@ -288,7 +288,7 @@ export function buildSolids(layout: Layout, params: GenParams, paint: GroundPain
     setInstance(trunk, i);
     dummy.scale.setScalar(s);
     if (isPine) {
-      const green = color.set(DIORAMA ? '#2f4230' : GLADE ? '#476b3c' : '#3f5a57').offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.06).getHex();
+      const green = color.set(DIORAMA ? '#34523a' : GLADE ? '#476b3c' : '#3f5a57').offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.06).getHex();
       dummy.position.set(x, y + (trunkH + 0.6) * s, z);
       setInstance(pineLow, pines, green);
       dummy.position.set(x, y + (trunkH + 1.35) * s, z);
@@ -308,7 +308,7 @@ export function buildSolids(layout: Layout, params: GenParams, paint: GroundPain
         dummy.position.set(x + Math.cos(a) * d, cy + lift * s, z + Math.sin(a) * d);
         dummy.rotation.set(puffRand() * 3, puffRand() * 3, 0);
         dummy.scale.set(ps, ps * 0.85, ps);
-        setInstance(puffs, puffCount++, color.set(DIORAMA ? '#4a6330' : '#6e9a42').offsetHSL(hue + (puffRand() - 0.5) * 0.03, 0, lum + (puffRand() - 0.5) * 0.1).getHex());
+        setInstance(puffs, puffCount++, color.set(DIORAMA ? '#56803a' : '#6e9a42').offsetHSL(hue + (puffRand() - 0.5) * 0.03, 0, lum + (puffRand() - 0.5) * 0.1).getHex());
       }
     } else {
       dummy.position.set(x, y + (trunkH + 0.55) * s, z);
@@ -428,15 +428,15 @@ function buildGladeCover(
   const bladeMat = stylize(soft({ vertexColors: true }), { paint: { scale: 0.9, amount: 0.25 } });
   const blades = instanced(bladeGeo, bladeMat, tuftSpots.length * PER_TUFT);
   blades.userData.thinnable = true;
-  const root = new THREE.Color(DIORAMA ? '#5d4c2a' : '#386a2e');
-  const tip = new THREE.Color(DIORAMA ? '#d2ba80' : '#8fb655');
-  // Diorama: the odd clump is still green, most of it by the water.
-  const weed = new THREE.Color('#5f7a3a');
+  const root = new THREE.Color(DIORAMA ? '#4d5a2a' : '#386a2e');
+  const tip = new THREE.Color(DIORAMA ? '#c3b76e' : '#8fb655');
+  // Diorama: fresh green clumps among the straw, most where it is damp.
+  const weed = new THREE.Color('#5c8a38');
   let n = 0;
   for (const [tx, tz] of tuftSpots) {
     const patch = patchAt(tx, tz);
     const big = 0.8 + rand() * 0.7;
-    const green = DIORAMA && gHash(tx, tz) < 0.08 + paint.wetAt(tx, tz) * 0.8;
+    const green = DIORAMA && gHash(tx, tz) < 0.45 - patch * 0.3 + paint.wetAt(tx, tz) * 0.8;
     for (let k = 0; k < PER_TUFT; k++) {
       const a = rand() * Math.PI * 2;
       const d = rand() * 0.09 * big;
@@ -464,9 +464,9 @@ function buildGladeCover(
     { head: 'round', colors: ['#5f86d9', '#7a9ae6'], size: 0.65, stem: 0.75 }, // cornflowers
     { head: 'round', colors: ['#e9a4c0', '#f0b8cf'], size: 0.75, stem: 0.8 }, // clover pink
   ];
-  // Diorama: a dry field only has small white and pale yellow heads, and far fewer of them.
+  // Diorama: only small white and pale yellow heads, and fewer of them.
   if (DIORAMA) KINDS.splice(0, KINDS.length, { head: 'round', colors: ['#f1eee2', '#fbf8ee'], size: 0.6, stem: 0.7 }, { head: 'round', colors: ['#e6d79a'], size: 0.5, stem: 0.6 });
-  const few = DIORAMA ? 0.3 : 1;
+  const few = DIORAMA ? 0.6 : 1;
   const grows = (x: number, z: number) => bare(x, z) < 0.15 && paint.wetAt(x, z) < 0.5;
   const blooms: Array<{ x: number; z: number; kind: Bloom }> = [];
   const drifts = [

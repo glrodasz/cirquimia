@@ -4,7 +4,7 @@ import { dentBase, heightAt, mulberry32 } from './noise';
 import type { Obstacle } from './meadow';
 import type { Feature, Kind, Layout } from './generator';
 import { DIORAMA, GLADE, RICH, leafTint, stoneTint } from './look';
-import { rockGeometry, surfaceDetail } from './diorama';
+import { rockGeometry, surfaceDetail, waterSurface } from './diorama';
 import { stylize } from './glade';
 
 const dummy = new THREE.Object3D();
@@ -333,6 +333,47 @@ function along(c: Ctx, x: number, z: number, ax: number, az: number, length: num
 }
 
 /** A still pond in its own hollow, with reeds, lily pads and shore stones. The water itself is not walkable. */
+/** Diorama's living water surface; every pond shares the one clock. */
+function ripple(c: Ctx) {
+  const { mat, time } = waterSurface(new THREE.MeshLambertMaterial({ transparent: true }));
+  c.animators.push((t) => (time.value = t));
+  return mat;
+}
+
+let glowMap: THREE.Texture | null = null;
+/** A soft round falloff, bright in the middle and gone well before the rim. */
+function glowTexture(): THREE.Texture {
+  if (glowMap) return glowMap;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const fade = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fade.addColorStop(0, '#fff');
+  fade.addColorStop(0.35, '#777');
+  fade.addColorStop(0.7, '#222');
+  fade.addColorStop(1, '#000');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 64, 64);
+  glowMap = new THREE.CanvasTexture(canvas);
+  glowMap.colorSpace = THREE.SRGBColorSpace;
+  return glowMap;
+}
+
+/** Diorama: the fire lights the ground around it, a warm pool that flickers, so it is found at a glance. */
+function fireGlow(f: Feature, c: Ctx) {
+  const glow = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: glowTexture(), color: '#ff9a4a', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.6 }),
+  );
+  glow.position.set(f.x, heightAt(f.x, f.z) + 0.1, f.z);
+  const size = 1.9 * FIRE;
+  glow.scale.setScalar(size);
+  glow.renderOrder = 1;
+  c.group.add(glow);
+  const phase = c.rand() * 10;
+  if (f.animated) c.animators.push((t) => glow.scale.setScalar(size * (1 + Math.sin(t * 9 + phase) * 0.05 + Math.sin(t * 15.3 + phase) * 0.04)));
+}
+
 function estanque(f: Feature, c: Ctx) {
   const { rand } = c;
   const R = f.r * 0.85; // matches the dent carved in dentsFor()
@@ -346,7 +387,7 @@ function estanque(f: Feature, c: Ctx) {
     geo,
     // Clear lagoon blue rather than murky green, so it reads as open water you can draw from.
     DIORAMA
-      ? new THREE.MeshLambertMaterial({ color: '#6f8f96', emissive: '#27464f', emissiveIntensity: 0.35, transparent: true, opacity: 0.9 })
+      ? ripple(c)
       : GLADE
       ? new THREE.MeshLambertMaterial({ color: '#79b7b0', emissive: '#2f7a7c', emissiveIntensity: 0.4, transparent: true, opacity: 0.86 })
       : new THREE.MeshLambertMaterial({ color: '#8fc4d2', emissive: '#4b8ea2', emissiveIntensity: 0.45, transparent: true, opacity: 0.84 }),
@@ -365,7 +406,8 @@ function estanque(f: Feature, c: Ctx) {
     new THREE.MeshBasicMaterial({ color: '#dcedee', transparent: true, opacity: 0.4, depthWrite: false }),
   );
   shallows.position.set(f.x, level + 0.004, f.z);
-  c.group.add(deep, shallows);
+  // Diorama's water shades its own depth and shore.
+  if (!DIORAMA) c.group.add(deep, shallows);
   // Whoever walks up to the water stops with their boots at its edge: the body (0.12 round) ends on the waterline.
   c.obstacles.push({ x: f.x, z: f.z, r: R * 0.92 - SHORE });
 
@@ -406,6 +448,8 @@ function estanque(f: Feature, c: Ctx) {
 /** A campfire sized to the alchemist (knee-high flames): stone ring, crossed logs, a log to sit on. */
 const FIRE = 0.5;
 
+const FLAME = DIORAMA ? 1.3 : 1;
+
 function fogata(f: Feature, c: Ctx) {
   const { rand } = c;
   for (let k = 0; k < 8; k++) {
@@ -440,6 +484,7 @@ function fogata(f: Feature, c: Ctx) {
   dummy.scale.set(0.24 * FIRE, 0.9 * FIRE, 0.24 * FIRE);
   c.wood.add('#6b5a4c');
   along(c, lx, lz, Math.cos(f.rot), Math.sin(f.rot), 0.9 * FIRE, 0.16 * FIRE);
+  if (DIORAMA) fireGlow(f, c);
   if (f.animated) addMotes(c, f, 10, 0.15 * FIRE, '#ffb36b', 0.7);
 }
 
@@ -791,13 +836,14 @@ export function buildFeatures(layout: Layout, obstacles: Obstacle[]): BuiltFeatu
       c.flames.length,
     );
     const tints = ['#ff9a45', '#ffc46b', '#fff0b0'];
-    c.flames.forEach((_, i) => flames.setColorAt(i, color.set(tints[i % 3])));
+    // Diorama: flames brighter than white, so the bloom gives them a halo against the dark ground.
+    c.flames.forEach((_, i) => flames.setColorAt(i, color.set(tints[i % 3]).multiplyScalar(DIORAMA ? 2.6 : 1)));
     const pose = (time: number) => {
       c.flames.forEach((fl, i) => {
         const k = fl.animated ? 1 + Math.sin(time * 11 + fl.phase) * 0.12 + Math.sin(time * 17 + fl.phase * 2) * 0.08 : 1;
         dummy.position.set(fl.x, fl.y, fl.z);
         dummy.rotation.set(fl.animated ? Math.sin(time * 5 + fl.phase) * 0.12 : 0, fl.phase, 0);
-        dummy.scale.set(fl.s, fl.s * k, fl.s);
+        dummy.scale.set(fl.s * FLAME, fl.s * k * FLAME, fl.s * FLAME);
         dummy.updateMatrix();
         flames.setMatrixAt(i, dummy.matrix);
       });
