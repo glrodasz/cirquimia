@@ -12,7 +12,7 @@ const ALL_AFTER = 2.8; // s the "all done" bubble stays after the 9, before star
 const PACE = 0.032; // s the hand takes per box unit of the letter
 const HOLD = 0.8; // s the traced ink stays before it fades
 const REST = 2.6; // s with only the guide on the ground before the hand writes it again
-const CUE_AFTER = 3.5; // s a finished letter waits in hand before the hand shows where to tap
+const LIFT = 0.45; // s the finished letter takes to rise from the ground to over the alchemist's head
 const AGAIN = 0.7; // s the stroke's guide throbs after a try that was not it
 const BOX = 200; // px of the letter's 48-unit box with a mouse
 const touch = () => matchMedia('(pointer: coarse)').matches;
@@ -48,7 +48,8 @@ export interface LettersHost {
  * and then 1 to 9, one stroke at a time: the stroke to write now stands out (dashed, numbered, with an arrowhead, and
  * a hand writes it now and then) while the ones after it wait, faint. Written well, the child's ink gives way to the
  * perfect stroke, lit, and the next one stands out; written badly, the ink just goes and the guide throbs: try again.
- * The whole letter is then in hand, thrown with a tap, and the next one comes. A sheet at the bottom right shows them
+ * The whole letter then leaves the ground for the alchemist's head: it is in hand, and a hand taps the scarecrow at
+ * once to show where it goes. Thrown with a tap, the next one comes. A sheet at the bottom right shows them
  * all, ticked as they are thrown; tapping one there jumps to it.
  */
 export class Letters {
@@ -60,8 +61,8 @@ export class Letters {
   private step = 0;
   /** Seconds left of the guide's throb after a try that was not the stroke. */
   private again = 0;
-  /** Seconds the finished letter has waited in hand. */
-  private waited = 0;
+  /** Seconds since the letter was finished: it rises to the alchemist's head, and leaves the ground. */
+  private lifted = 0;
   /** The finished letter waiting in hand. */
   private inHand: string | null = null;
   private praise = 0;
@@ -82,7 +83,7 @@ export class Letters {
   private readonly boxes = document.createElement('ol');
   /**
    * "Tap here", without a word (a child learning letters may not read yet): the tutorial's hand tapping the scarecrow,
-   * and only once the finished letter has waited a few seconds without being thrown.
+   * from the moment the letter is finished, so the child sees at once where it goes.
    */
   private readonly cue = document.createElement('div');
 
@@ -172,6 +173,7 @@ export class Letters {
     this.again = 0;
     if (this.step < glyphOf(this.letter).strokes.length) return 'good';
     this.inHand = this.letter;
+    this.lifted = 0;
     return 'done';
   }
 
@@ -224,10 +226,7 @@ export class Letters {
     if (this.root.hidden) return;
     const hero = this.host.toScreen(this.host.hero(), 1.9);
     // Hidden and shown once, not every frame: showing it again would restart its fade-in.
-    if (!this.inHand || this.praise > 0) {
-      this.waited = 0;
-      this.cue.hidden = true;
-    }
+    if (!this.inHand || this.praise > 0) this.cue.hidden = true;
 
     if (this.praise > 0) {
       this.praise -= dt;
@@ -249,12 +248,22 @@ export class Letters {
     if (this.inHand) {
       const d = this.host.dummy();
       const body = d ? this.host.toScreen(d, 0.6) : hero;
-      this.waited += dt;
-      if (this.waited >= CUE_AFTER) this.cue.hidden = false;
+      this.cue.hidden = false;
       this.cue.style.transform = `translate(${body.x.toFixed(1)}px, ${body.y.toFixed(1)}px)`;
       this.bubble.hidden = true; // no words here: the cue says it
-      // The whole letter stays lit on the ground until it is thrown.
-      if (this.at) this.place(this.at, dt);
+      // The letter does not stay on the ground: lit, it rises to the alchemist's head (where its sketch is, in hand)
+      // and is gone, so all that is left to look at is the letter in hand and the scarecrow to tap.
+      this.lifted += dt;
+      const k = Math.min(1, this.lifted / LIFT);
+      if (this.at && k < 1) {
+        this.place(this.at, dt);
+        const e = k * k * (3 - 2 * k);
+        const x = this.at.x + (hero.x - this.at.x) * e;
+        const y = this.at.y + (hero.y - this.at.y) * e;
+        const half = this.size / 2;
+        this.guide.style.transform = `translate(${(x - half).toFixed(1)}px, ${(y - half).toFixed(1)}px) scale(${(1 - 0.8 * e).toFixed(3)})`;
+        this.guide.style.opacity = (1 - e * e).toFixed(2);
+      } else this.place(null, dt);
       return;
     }
     this.again = Math.max(0, this.again - dt);
@@ -292,6 +301,7 @@ export class Letters {
       return;
     }
     const size = this.size;
+    this.guide.style.opacity = '';
     this.guide.style.width = this.guide.style.height = `${size}px`;
     this.guide.style.transform = `translate(${(at.x - size / 2).toFixed(1)}px, ${(at.y - size / 2).toFixed(1)}px)`;
     const g = glyphOf(this.letter);
