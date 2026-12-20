@@ -2,12 +2,26 @@
 // Pure geometry (no DOM), so it can be tested.
 
 import type { Point } from './gestures';
+import { HIRAGANA, KANA_STROKES, KATAKANA } from './kanaShapes';
 
 export type Pt = [number, number];
 
 /** A to Z, then 1 to 9: the order they are practised in. */
 export const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789'];
 export const isDigit = (c: string) => c >= '0' && c <= '9';
+
+/** What the practice can teach: the alphabet (with the digits), or one of the two Japanese syllabaries. */
+export type Script = 'abc' | 'hiragana' | 'katakana';
+export const SCRIPT_IDS: Script[] = ['abc', 'hiragana', 'katakana'];
+/** Each script's characters, in the order they are practised (the kana in gojūon order: a i u e o, ka ki…). */
+export const SCRIPTS: Record<Script, string[]> = { abc: LETTERS, hiragana: HIRAGANA, katakana: KATAKANA };
+
+const ROMAJI = 'a i u e o ka ki ku ke ko sa shi su se so ta chi tsu te to na ni nu ne no ha hi fu he ho ma mi mu me mo ya yu yo ra ri ru re ro wa wo n'.split(' ');
+/** How a kana is read, in Latin letters ("shi"); empty for a letter or a digit. */
+export function romajiOf(char: string): string {
+  const i = HIRAGANA.indexOf(char);
+  return ROMAJI[i >= 0 ? i : KATAKANA.indexOf(char)] ?? '';
+}
 
 const STEP = 0.7; // units between samples of a glyph
 
@@ -105,7 +119,8 @@ export function glyphOf(char: string): Glyph {
   if (g) return g;
   const strokes: Pt[][] = [];
   const parts: Pt[][][] = [];
-  for (const stroke of GLYPHS[char]) {
+  // A kana's strokes come as plain lines (src/kanaShapes.ts), one part each.
+  for (const stroke of GLYPHS[char] ?? KANA_STROKES[char]) {
     const pieces: Piece[][] = [[]];
     for (const p of stroke) {
       if (p === '|') pieces.push([]);
@@ -145,6 +160,7 @@ const PART_MANY = 0.9; // of each part, when one stroke of ink is taken for seve
 const CLEAN = 0.75; // share of the ink that must lie on the stroke (the rest is scribble)
 const SHORT = 0.7; // the ink is at least this share of the strokes' length
 const LONG = 1.7; // and at most this many times it
+const OVER = 10; // units of ink a stroke may run past its guide whatever its size: an A's bar or a kana's dot drawn bigger is still that stroke
 const SMALL = 0.25; // a stroke under this share of several taken together is too small to be taken with them
 const SPAN = 2; // samples either side a line's direction is taken over
 const ALONG = 0.6; // cosine of how far ink may turn away from the line and still count as following it
@@ -190,7 +206,7 @@ const near = (p: Dot, among: Dot[], d: number) =>
 const glyphDots = new Map<Glyph, Dot[][][]>();
 
 /** Whether ink in the glyph's box reads as these strokes' parts: all of them drawn, little else. */
-function reads(parts: Dot[][], ink: Dot[], part = PART): boolean {
+function reads(parts: Dot[][], ink: Dot[], part = PART, over = 0): boolean {
   if (ink.length < 2) return false;
   let total = 0;
   let covered = 0;
@@ -202,7 +218,8 @@ function reads(parts: Dot[][], ink: Dot[], part = PART): boolean {
   }
   if (covered < total * COVER) return false;
   const all = parts.flat();
-  return ink.filter((p) => near(p, all, ON)).length >= ink.length * CLEAN;
+  // What matters is that the stroke is there and runs the right way: `over` dots of ink may run past its ends.
+  return ink.filter((p) => near(p, all, ON)).length >= (ink.length - over) * CLEAN;
 }
 
 /** Where the letter's guide lies on screen: the centre and side of its 48-unit box. */
@@ -229,11 +246,11 @@ export function strokesAfter(char: string, done: number, drawn: Point[], guide: 
   const length = (ink.length - 1) * 1.5;
   for (let end = g.strokes.length; end > done; end--) {
     const want = g.strokes.slice(done, end).reduce((sum, st) => sum + lengthOf(st), 0);
-    if (length < want * SHORT || length > want * LONG) continue;
+    if (length < want * SHORT || length > want * LONG + OVER) continue;
     // A short stroke (a Q's tail, an A's bar) is never taken along with a long one: too easy to cover by chance.
     if (end - done > 1 && g.strokes.slice(done, end).some((st) => lengthOf(st) < want * SMALL)) continue;
     // Several strokes in one go must each be plainly there.
-    if (reads(parts.slice(done, end).flat(), ink, end - done > 1 ? PART_MANY : PART)) return end;
+    if (reads(parts.slice(done, end).flat(), ink, end - done > 1 ? PART_MANY : PART, OVER / 1.5)) return end;
   }
   return done;
 }

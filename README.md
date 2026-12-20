@@ -83,6 +83,8 @@ Before the game loads, `src/gpu.ts` probes WebGL 2 and explains how to turn on h
 
 New game also offers Writing, a letter practice for kids (`src/letters.ts`, `src/letterShapes.ts`, `src/animals.ts`): the same meadow and scarecrow, but the guide on the ground is a letter, from A to Z and then 1 to 9. The letter is written one stroke at a time over the guide: the stroke to write stands out and the later ones wait, faint; written well it lights up as the perfect stroke, written badly the ink goes and the guide throbs. Thrown, the letter calls an animal whose name starts with it in the game's language (a number calls that many little animals), which runs to the scarecrow, and the next letter comes. Once whole, the letter leaves the ground for the alchemist's head and a hand taps the scarecrow at once, to show where it goes. The scarecrow has no health bar there. Training goes back to the usual training.
 
+The sheet's top row switches what is practised: the alphabet, hiragana or katakana (46 each, in gojūon order, with their official stroke order; the choice is remembered). A kana calls an animal whose Japanese name starts with it. The kana strokes (`src/kanaShapes.ts`, built by `node scripts/kana.mjs`) are adapted from [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel and are licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), unlike the rest of the game (MIT).
+
 ## Architecture
 
 <picture>

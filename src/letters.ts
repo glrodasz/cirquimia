@@ -3,7 +3,7 @@ import { brushPath, type Pt } from './ammo';
 import type { Point } from './gestures';
 import { t } from './i18n';
 import { inkWidthAt } from './ink';
-import { LETTERS, glyphOf, strokesAfter } from './letterShapes';
+import { SCRIPTS, SCRIPT_IDS, glyphOf, romajiOf, strokesAfter, type Script } from './letterShapes';
 import { Popover } from './popover';
 import { hand } from './help';
 
@@ -18,6 +18,19 @@ const BOX = 200; // px of the letter's 48-unit box with a mouse
 const touch = () => matchMedia('(pointer: coarse)').matches;
 /** Bigger on a touch screen, like training's guides: easier to follow with a finger. */
 const boxSize = () => (touch() ? Math.round(Math.max(150, Math.min(260, innerWidth * 0.6, innerHeight * 0.32))) : BOX);
+
+const SCRIPT_STORE = 'cirquimia.script';
+/** What each script's button shows: its own first characters, so it needs no reading. */
+const SCRIPT_MARK: Record<Script, string> = { abc: 'Ab', hiragana: 'あ', katakana: 'ア' };
+
+function savedScript(): Script {
+  try {
+    const s = localStorage.getItem(SCRIPT_STORE) as Script | null;
+    return s && SCRIPT_IDS.includes(s) ? s : 'abc';
+  } catch {
+    return 'abc';
+  }
+}
 
 function seeded(seed: number) {
   return () => ((seed = (seed * 16807) % 2147483647) & 0xffff) / 0xffff;
@@ -50,11 +63,16 @@ export interface LettersHost {
  * perfect stroke, lit, and the next one stands out; written badly, the ink just goes and the guide throbs: try again.
  * The whole letter then leaves the ground for the alchemist's head: it is in hand, and a hand taps the scarecrow at
  * once to show where it goes. Thrown with a tap, the next one comes. A sheet at the bottom right shows them
- * all, ticked as they are thrown; tapping one there jumps to it.
+ * all, ticked as they are thrown; tapping one there jumps to it. The sheet's top row switches what is practised: the
+ * alphabet (A to Z and 1 to 9), hiragana or katakana (46 each, in gojūon order, with their official stroke order).
  */
 export class Letters {
   private index = 0;
   private on = false;
+  /** What is practised: the alphabet, hiragana or katakana (remembered between visits). */
+  private script: Script = savedScript();
+  private readonly title = document.createElement('b');
+  private readonly tabs = document.createElement('div');
   /** The sheet starts folded to its title, so the meadow shows; the chevron opens it. */
   private folded = true;
   /** How many strokes of the letter are written (and lit). */
@@ -93,21 +111,23 @@ export class Letters {
     this.guide.className = 'guide';
     this.card.className = 'tip';
     this.bubble.classList.add('say');
-    const title = document.createElement('b');
-    title.textContent = t.letters.title;
+    const title = this.title;
     this.boxes.className = 'boxes';
-    for (const c of LETTERS) {
-      const li = document.createElement('li');
+    this.tabs.className = 'scripts';
+    this.tabs.setAttribute('role', 'group');
+    this.tabs.setAttribute('aria-label', t.letters.scripts);
+    for (const id of SCRIPT_IDS) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = c;
-      b.setAttribute('aria-label', t.letters.draw(c));
-      b.addEventListener('click', () => this.jump(c));
+      b.dataset.script = id;
+      b.textContent = SCRIPT_MARK[id];
+      b.setAttribute('aria-label', t.letters.script[id]);
+      b.title = t.letters.script[id];
+      b.addEventListener('click', () => this.choose(id));
       for (const type of ['pointerdown', 'pointerup']) b.addEventListener(type, (e) => e.stopPropagation());
-      li.dataset.id = c;
-      li.append(b);
-      this.boxes.append(li);
+      this.tabs.append(b);
     }
+    this.fill();
     const fold = document.createElement('button');
     fold.type = 'button';
     fold.className = 'fold';
@@ -130,7 +150,7 @@ export class Letters {
     this.cue.innerHTML = `<svg viewBox="-16 -8 40 40" aria-hidden="true">${hand(0, 0, 1, true)}</svg>`;
     const top = document.createElement('div');
     top.className = 'top';
-    top.append(title, fold);
+    top.append(title, this.tabs, fold);
     this.card.append(top, this.boxes);
     this.root.append(this.guide, this.cue, this.bubble, this.card);
     document.body.append(this.root);
@@ -141,9 +161,54 @@ export class Letters {
     return this.on;
   }
 
+  /** The characters of the script being practised. */
+  private get list() {
+    return SCRIPTS[this.script];
+  }
+
   /** The letter to write now. */
   get letter() {
-    return LETTERS[this.index];
+    return this.list[this.index];
+  }
+
+  /** What to say to ask for a character: a kana comes with how it is read. */
+  private ask(c: string) {
+    const read = romajiOf(c);
+    return read ? t.letters.drawKana(c, read) : t.letters.draw(c);
+  }
+
+  /** The sheet for the script: its title, its button pressed, and a box per character. */
+  private fill() {
+    this.title.textContent = t.letters.script[this.script];
+    this.root.dataset.script = this.script;
+    for (const b of this.tabs.children as HTMLCollectionOf<HTMLElement>) b.setAttribute('aria-pressed', String(b.dataset.script === this.script));
+    this.boxes.replaceChildren();
+    for (const c of this.list) {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = c;
+      b.setAttribute('aria-label', this.ask(c));
+      b.addEventListener('click', () => this.jump(c));
+      for (const type of ['pointerdown', 'pointerup']) b.addEventListener(type, (e) => e.stopPropagation());
+      li.dataset.id = c;
+      li.append(b);
+      this.boxes.append(li);
+    }
+  }
+
+  /** Another script was picked on the sheet: it starts from its first character. */
+  private choose(script: Script) {
+    if (script === this.script) return;
+    if (this.inHand) this.host.drop();
+    this.script = script;
+    try {
+      localStorage.setItem(SCRIPT_STORE, script);
+    } catch {
+      // Blocked storage: the choice lasts this visit.
+    }
+    this.fill();
+    this.restart();
   }
 
   /** The finished letter in hand, waiting to be thrown. */
@@ -182,7 +247,7 @@ export class Letters {
     if (!this.inHand) return;
     this.done.add(this.inHand);
     this.inHand = null;
-    this.praiseAll = this.done.size === LETTERS.length;
+    this.praiseAll = this.done.size === this.list.length;
     this.praise = this.praiseAll ? ALL_AFTER : NEXT_AFTER;
     this.paint();
   }
@@ -193,7 +258,7 @@ export class Letters {
     this.inHand = null;
     this.step = 0;
     this.praise = 0;
-    this.index = LETTERS.indexOf(c);
+    this.index = this.list.indexOf(c);
     this.time = 0;
     this.paint();
   }
@@ -234,13 +299,13 @@ export class Letters {
     if (this.praise > 0) {
       this.praise -= dt;
       // The animal the letter called is the praise; only the last one adds a word.
-      if (this.praiseAll) this.say(t.letters.allDone, speaker, dt);
+      if (this.praiseAll) this.say(t.letters.allDone[this.script], speaker, dt);
       else this.bubble.hidden = true;
       this.place(null, dt);
       if (this.praise <= 0) {
         if (this.praiseAll) this.restart();
         else {
-          this.index = (this.index + 1) % LETTERS.length;
+          this.index = (this.index + 1) % this.list.length;
           this.step = 0;
           this.time = 0;
           this.paint();
@@ -273,7 +338,7 @@ export class Letters {
     this.size = boxSize();
     const at = this.centred(dt);
     this.place(at, dt);
-    this.say(t.letters.draw(this.letter), speaker, dt);
+    this.say(this.ask(this.letter), speaker, dt);
   }
 
   /** Centred across the screen around where the alchemist started, clear of the HUD and the sheet. */

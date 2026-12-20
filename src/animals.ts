@@ -2,6 +2,7 @@
 // a number calls that many little animals. They are emoji, so every device already has them.
 
 import type { Locale as Lang } from './i18n/locale';
+import { romajiOf } from './letterShapes';
 
 export interface Animal {
   emoji: string;
@@ -9,9 +10,13 @@ export interface Animal {
   name: string;
   /** How many show (1 for a letter, the number itself for a digit). */
   count: number;
+  /** A kana's animal: how its name is read, in Latin letters ("Inu"), shown small under it. */
+  reading?: string;
+  /** How many letters at the start of the reading are the kana just written ("I" of "Inu", "Ki" of "Kitsune"). */
+  syllable?: number;
 }
 
-type Entry = [emoji: string, name: string];
+type Entry = [emoji: string, name: string, reading?: string];
 
 const BY_LETTER: Record<Lang, Record<string, Entry>> = {
   es: {
@@ -36,8 +41,40 @@ const BY_NUMBER: Record<Lang, Entry[]> = {
   en: [['🐥', 'chick'], ['🐟', 'fish'], ['🐷', 'piglets'], ['🐸', 'frogs'], ['🐝', 'bees'], ['🐌', 'snails'], ['🐭', 'mice'], ['🦋', 'butterflies'], ['🐞', 'ladybugs']],
 };
 
-/** The animal (or animals) a letter or digit calls, in `lang`. */
+/**
+ * For the kana: an animal whose Japanese name starts with it, the same whatever the game's language. Written in
+ * hiragana here; katakana shows the same name in katakana. No Japanese word starts with を or ん: を takes the
+ * mandarin duck's old spelling (をしどり, today おしどり), and ん just leaves a paw print. Each comes with how it is
+ * read (Hepburn), shown small under the name.
+ */
+const BY_KANA: Record<string, Entry> = {
+  あ: ['🐜', 'あり', 'Ari'], い: ['🐕', 'いぬ', 'Inu'], う: ['🐇', 'うさぎ', 'Usagi'], え: ['🦐', 'えび', 'Ebi'], お: ['🐺', 'おおかみ', 'Ōkami'],
+  か: ['🐢', 'かめ', 'Kame'], き: ['🦊', 'きつね', 'Kitsune'], く: ['🐻', 'くま', 'Kuma'], け: ['🐛', 'けむし', 'Kemushi'], こ: ['🐨', 'こあら', 'Koara'],
+  さ: ['🐒', 'さる', 'Saru'], し: ['🦌', 'しか', 'Shika'], す: ['🐦', 'すずめ', 'Suzume'], せ: ['🦜', 'せきせいいんこ', 'Sekisei inko'], そ: ['🐟', 'そうぎょ', 'Sōgyo'],
+  た: ['🦝', 'たぬき', 'Tanuki'], ち: ['🦋', 'ちょう', 'Chō'], つ: ['🐦', 'つばめ', 'Tsubame'], て: ['🐞', 'てんとうむし', 'Tentōmushi'], と: ['🐅', 'とら', 'Tora'],
+  な: ['🦥', 'なまけもの', 'Namakemono'], に: ['🐓', 'にわとり', 'Niwatori'], ぬ: ['🐃', 'ぬー', 'Nū'], ね: ['🐈', 'ねこ', 'Neko'], の: ['🐇', 'のうさぎ', 'Nousagi'],
+  は: ['🐝', 'はち', 'Hachi'], ひ: ['🐑', 'ひつじ', 'Hitsuji'], ふ: ['🦉', 'ふくろう', 'Fukurō'], へ: ['🐍', 'へび', 'Hebi'], ほ: ['🐻‍❄️', 'ほっきょくぐま', 'Hokkyokuguma'],
+  ま: ['🦣', 'まんもす', 'Manmosu'], み: ['🪱', 'みみず', 'Mimizu'], む: ['🐿️', 'むささび', 'Musasabi'], め: ['🐠', 'めだか', 'Medaka'], も: ['🐹', 'もるもっと', 'Morumotto'],
+  や: ['🐐', 'やぎ', 'Yagi'], ゆ: ['🐆', 'ゆきひょう', 'Yukihyō'], よ: ['🐦', 'よたか', 'Yotaka'],
+  ら: ['🦁', 'らいおん', 'Raion'], り: ['🐿️', 'りす', 'Risu'], る: ['🐦', 'るりびたき', 'Ruribitaki'], れ: ['🐼', 'れっさーぱんだ', 'Ressā panda'], ろ: ['🐴', 'ろば', 'Roba'],
+  わ: ['🐊', 'わに', 'Wani'], を: ['🦆', 'をしどり', 'Oshidori'], ん: ['🐾', 'ん', 'N'],
+};
+const KATA = 0x60; // from a hiragana to its katakana
+const toKatakana = (s: string) => s.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + KATA));
+
+/** The animal (or animals) a letter, digit or kana calls; `lang` is the game's language (the kana's are always Japanese). */
 export function animalFor(char: string, lang: Lang): Animal {
+  const hira = char >= 'ァ' && char <= 'ヶ' ? String.fromCharCode(char.charCodeAt(0) - KATA) : char;
+  const kana = BY_KANA[hira];
+  if (kana) {
+    // The kana's own reading at the start of the name's: "shi" of "Shika". Where a sound changes it (ち in ちょう is
+    // "ch" of "Chō", を is read "o"), as much as they share, and at least the first letter.
+    const plain = (kana[2] ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const own = romajiOf(char);
+    let shared = 0;
+    while (shared < own.length && plain[shared] === own[shared]) shared++;
+    return { emoji: kana[0], name: hira === char ? kana[1] : toKatakana(kana[1]), count: 1, reading: kana[2], syllable: Math.max(1, shared) };
+  }
   const n = Number(char);
   if (n >= 1 && n <= 9) {
     const [emoji, name] = BY_NUMBER[lang][n - 1];
@@ -107,6 +144,13 @@ export function showAnimal(animal: Animal, from: { x: number; y: number }, to: {
     fill: 'backwards',
     easing: 'ease-out',
   });
+  if (animal.reading) {
+    const reading = document.createElement('small');
+    const own = document.createElement('b');
+    own.textContent = animal.reading.slice(0, animal.syllable ?? 1);
+    reading.append(own, animal.reading.slice(animal.syllable ?? 1));
+    name.append(reading);
+  }
   box.append(name);
   document.body.append(box);
   window.setTimeout(arrived, still ? 0 : RUN * 0.82);

@@ -403,6 +403,13 @@
       #letters .guide .lit { fill: #ffe9a8; filter: drop-shadow(0 0 2.2px rgba(255,196,92,.95)); }
       #letters .guide .path.again { stroke: #ffe9a8; opacity: 1; }
       #letters .boxes { grid-template-columns: repeat(9, minmax(0, 30px)); gap: 4px; }
+      /* What to practise (alphabet, hiragana, katakana): three small keys in the sheet's top row, the chosen one inked like New game's options. */
+      #letters .scripts { pointer-events: auto; flex: none; display: flex; gap: 3px; margin-right: 6px; }
+      #letters .scripts button { min-width: 30px; height: 26px; padding: 0 5px; border: 1px solid rgba(31,26,21,.45); border-radius: 0; background: transparent; color: var(--g-ink); font: 600 14px/1 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; cursor: pointer; touch-action: manipulation; }
+      #letters .scripts button[aria-pressed="true"] { border-color: var(--g-ink); background: var(--g-ink); color: var(--g-paper); }
+      #letters .scripts button:focus-visible { outline: 1px solid var(--g-red); outline-offset: 2px; }
+      /* The kana fill their rows of five sounds (a i u e o), two sounds' rows side by side. */
+      #letters:not([data-script="abc"]) .boxes { grid-template-columns: repeat(10, minmax(0, 30px)); }
       /* The letter is finished: the tutorial's hand taps the scarecrow at once, for children who do not read yet. */
       #letters .tap-cue { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; animation: cue-in .4s ease-out both; }
       #letters .tap-cue svg { position: absolute; left: -16px; top: -8px; width: 48px; height: 48px; overflow: visible; opacity: .92; animation: hand-tap 1.2s ease-in-out infinite; }
@@ -430,6 +437,9 @@
       @media (prefers-reduced-motion: reduce) { .animal .one { animation: none; } }
       .animal .name { position: absolute; transform: translate(-50%, 0); padding: 5px 14px 6px; background: var(--g-paper); color: var(--g-ink); box-shadow: var(--g-rule), 0 3px 10px rgba(20,28,24,.3); font: 600 24px/1 var(--g-font); white-space: nowrap; }
       .animal .name b { color: var(--g-red); font-size: 1.3em; font-weight: 700; }
+      /* A kana's animal: how its name is read, small under it. */
+      .animal .name small { display: block; margin-top: 3px; color: var(--g-soft); font: 500 14px/1 var(--g-font); letter-spacing: .04em; text-align: center; }
+      .animal .name small b { font-size: 1em; }
       /* A watermark, never a control: clear at first, then it fades back and stays out of the way. */
       #device-hint { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none; display: flex; align-items: center; gap: 7px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 6px 12px; border-radius: 999px; background: var(--hud-bg); color: var(--hud-fg); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font: 600 12px/1.25 system-ui, -apple-system, sans-serif; text-align: center; animation: device-hint 6s ease-in-out both; }
       #device-hint[hidden] { display: none; }
@@ -495,6 +505,8 @@
       /* A fighter tracing the shape of its spell over its head, in its ink: slowly for rivals before they cast, briefly for the alchemist. */
       .sketch { position: fixed; left: 0; top: 0; width: 30px; height: 30px; margin: -50px 0 0 -15px; overflow: visible; pointer-events: none; z-index: 1; will-change: transform; filter: drop-shadow(0 0 2px rgba(255,255,255,.3)) drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
       .sketch.off { visibility: hidden; }
+      /* No health bar under it (the writing practice): the room kept for the bar is given back. */
+      .sketch.barless { margin-top: -36px; }
       .sketch path { fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
       .sketch path.halo { stroke: #fff; stroke-width: 5.9; opacity: .55; }
       .sketch.drawing path { animation: sketch-trace var(--draw, .7s) linear forwards; }
