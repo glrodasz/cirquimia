@@ -18,10 +18,12 @@ const BOX = 200; // px of the letter's 48-unit box with a mouse
 const touch = () => matchMedia('(pointer: coarse)').matches;
 /** Bigger on a touch screen, like training's guides: easier to follow with a finger. */
 const boxSize = () => (touch() ? Math.round(Math.max(150, Math.min(260, innerWidth * 0.6, innerHeight * 0.32))) : BOX);
+/** A kanji has many small strokes: its guide is half as big again, as far as the screen allows. */
+const kanjiSize = () => Math.round(Math.min(boxSize() * 1.5, innerWidth * 0.86, innerHeight * 0.42));
 
 const SCRIPT_STORE = 'cirquimia.script';
 /** What each script's button shows: its own first characters, so it needs no reading. */
-const SCRIPT_MARK: Record<Script, string> = { abc: 'Ab', hiragana: 'あ', katakana: 'ア' };
+const SCRIPT_MARK: Record<Script, string> = { abc: 'Ab', hiragana: 'あ', katakana: 'ア', kanji: '字' };
 
 function savedScript(): Script {
   try {
@@ -64,7 +66,8 @@ export interface LettersHost {
  * The whole letter then leaves the ground for the alchemist's head: it is in hand, and a hand taps the scarecrow at
  * once to show where it goes. Thrown with a tap, the next one comes. A sheet at the bottom right shows them
  * all, ticked as they are thrown; tapping one there jumps to it. The sheet's top row switches what is practised: the
- * alphabet (A to Z and 1 to 9), hiragana or katakana (46 each, in gojūon order, with their official stroke order).
+ * alphabet (A to Z and 1 to 9), hiragana or katakana (46 each, in gojūon order) or the 80 kanji of the first school year
+ * (fewest strokes first), all with their official stroke order.
  */
 export class Letters {
   private index = 0;
@@ -335,7 +338,7 @@ export class Letters {
       return;
     }
     this.again = Math.max(0, this.again - dt);
-    this.size = boxSize();
+    this.size = this.script === 'kanji' ? kanjiSize() : boxSize();
     const at = this.centred(dt);
     this.place(at, dt);
     this.say(this.ask(this.letter), speaker, dt);

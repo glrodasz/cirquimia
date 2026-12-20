@@ -2,6 +2,7 @@
 // a number calls that many little animals. They are emoji, so every device already has them.
 
 import type { Locale as Lang } from './i18n/locale';
+import { KANJI_INFO } from './kanji';
 import { romajiOf } from './letterShapes';
 
 export interface Animal {
@@ -14,6 +15,8 @@ export interface Animal {
   reading?: string;
   /** How many letters at the start of the reading are the kana just written ("I" of "Inu", "Ki" of "Kitsune"). */
   syllable?: number;
+  /** A kanji: what it means, in the game's language, after its reading. */
+  meaning?: string;
 }
 
 type Entry = [emoji: string, name: string, reading?: string];
@@ -64,6 +67,9 @@ const toKatakana = (s: string) => s.replace(/[ぁ-ゖ]/g, (c) => String.fromChar
 
 /** The animal (or animals) a letter, digit or kana calls; `lang` is the game's language (the kana's are always Japanese). */
 export function animalFor(char: string, lang: Lang): Animal {
+  // A kanji calls a picture of what it means, under the kanji itself, its reading and its meaning.
+  const kanji = KANJI_INFO[char];
+  if (kanji) return { emoji: kanji[0], name: char, count: 1, reading: kanji[1], syllable: kanji[1].length, meaning: kanji[lang === 'es' ? 2 : 3] };
   const hira = char >= 'ァ' && char <= 'ヶ' ? String.fromCharCode(char.charCodeAt(0) - KATA) : char;
   const kana = BY_KANA[hira];
   if (kana) {
@@ -137,7 +143,7 @@ export function showAnimal(animal: Animal, from: { x: number; y: number }, to: {
   name.append(first, animal.name.slice(1));
   name.style.left = `${Math.min(Math.max(to.x, 90), innerWidth - 90)}px`;
   // Over the animals, so the scarecrow rocking under them stays in sight.
-  name.style.top = `${Math.max(64, to.y - (rows - 1) * step - size * 0.62 - 44)}px`;
+  name.style.top = `${Math.max(64, to.y - (rows - 1) * step - size * 0.62 - 44 - (animal.meaning ? 18 : 0))}px`; // a kanji's card is a line taller
   name.animate([{ opacity: 0, transform: 'translate(-50%, 6px) scale(.8)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }], {
     duration: 260,
     delay: RUN * 0.8,
@@ -150,6 +156,13 @@ export function showAnimal(animal: Animal, from: { x: number; y: number }, to: {
     own.textContent = animal.reading.slice(0, animal.syllable ?? 1);
     reading.append(own, animal.reading.slice(animal.syllable ?? 1));
     name.append(reading);
+    // A kanji's meaning has its own line, under the reading.
+    if (animal.meaning) {
+      const meaning = document.createElement('small');
+      meaning.className = 'meaning';
+      meaning.textContent = animal.meaning;
+      name.append(meaning);
+    }
   }
   box.append(name);
   document.body.append(box);

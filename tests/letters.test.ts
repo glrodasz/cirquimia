@@ -189,3 +189,66 @@ describe('kana practice', () => {
     expect(['い', 'き', 'し', 'つ', 'ぬ', 'お', 'ち', 'を', 'ん', 'キ'].map(marked)).toEqual(['I', 'Ki', 'Shi', 'Tsu', 'Nū', 'Ō', 'Ch', 'O', 'N', 'Ki']);
   });
 });
+
+describe('kanji practice', () => {
+  const KANJI = SCRIPTS.kanji;
+
+  it('has the 80 kanji of the first school year, fewest strokes first, each with its reading', () => {
+    expect(KANJI.length).toBe(80);
+    expect(new Set(KANJI).size).toBe(80);
+    const counts = KANJI.map((c) => glyphOf(c).strokes.length);
+    expect(counts).toEqual([...counts].sort((a, b) => a - b));
+    // A few everyone can count: 一 二 三, 山 and 川 (3), 木 (4), 森 (12).
+    expect(['一', '二', '三', '山', '川', '木', '森'].map((c) => glyphOf(c).strokes.length)).toEqual([1, 2, 3, 3, 3, 4, 12]);
+    for (const c of KANJI) expect(romajiOf(c), c).toMatch(/^[a-zāēīōū]+$/);
+    expect(romajiOf('山')).toBe('yama');
+  });
+
+  it('fits every kanji in the box', () => {
+    for (const c of KANJI) {
+      const pts = glyphOf(c).strokes.flat().flat();
+      expect(Math.min(...pts), c).toBeGreaterThan(2);
+      expect(Math.max(...pts), c).toBeLessThan(46);
+    }
+  });
+
+  // A kanji's guide is drawn half as big again as a letter's (its strokes are many and small), so on this test's
+  // letter-sized guide the same hand is that much steadier.
+  it('reads every stroke of every kanji, one after another, from a hand off the guide', () => {
+    const r = rng(23);
+    for (const c of KANJI) {
+      const n = glyphOf(c).strokes.length;
+      for (let i = 0; i < 10; i++) {
+        for (let done = 0; done < n; done++) {
+          expect(strokesAfter(c, done, write(c, done, r, 3, false, 8), GUIDE), `${c} stroke ${done + 1}`).toBe(done + 1);
+        }
+      }
+    }
+  });
+
+  it('refuses a stroke somewhere else and a scribble', () => {
+    const r = rng(29);
+    for (const c of KANJI) {
+      const whole = write(c, 0, r, 4);
+      expect(strokesAfter(c, 0, whole.map((p) => ({ x: p.x + 90, y: p.y + 60 })), GUIDE), `${c} moved`).toBe(0);
+      const scribble = Array.from({ length: 300 }, () => ({ x: 200 + r() * 200, y: 300 + r() * 200 }));
+      expect(strokesAfter(c, 0, scribble, GUIDE), `${c} scribble`).toBe(0);
+    }
+  });
+
+  it('every kanji calls a picture with its reading and its meaning in the game\'s language', async () => {
+    const { animalFor } = await import('../src/animals');
+    for (const c of KANJI) {
+      const es = animalFor(c, 'es');
+      const en = animalFor(c, 'en');
+      expect(es.name).toBe(c);
+      expect(es.count).toBe(1);
+      expect(es.emoji.length).toBeGreaterThan(0);
+      expect(es.reading!.slice(0, es.syllable)).toBe(es.reading); // the whole reading is the kanji's
+      expect(es.meaning!.length, c).toBeGreaterThan(0);
+      expect(en.meaning!.length, c).toBeGreaterThan(0);
+    }
+    expect(animalFor('犬', 'es')).toMatchObject({ reading: 'Inu', meaning: 'perro' });
+    expect(animalFor('犬', 'en').meaning).toBe('dog');
+  });
+});
