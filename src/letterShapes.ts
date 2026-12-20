@@ -2,12 +2,26 @@
 // Pure geometry (no DOM), so it can be tested.
 
 import type { Point } from './gestures';
+import { HIRAGANA, KANA_STROKES, KATAKANA } from './kanaShapes';
 
 export type Pt = [number, number];
 
 /** A to Z, then 1 to 9: the order they are practised in. */
 export const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789'];
 export const isDigit = (c: string) => c >= '0' && c <= '9';
+
+/** What the practice can teach: the alphabet (with the digits), or one of the two Japanese syllabaries. */
+export type Script = 'abc' | 'hiragana' | 'katakana';
+export const SCRIPT_IDS: Script[] = ['abc', 'hiragana', 'katakana'];
+/** Each script's characters, in the order they are practised (the kana in gojūon order: a i u e o, ka ki…). */
+export const SCRIPTS: Record<Script, string[]> = { abc: LETTERS, hiragana: HIRAGANA, katakana: KATAKANA };
+
+const ROMAJI = 'a i u e o ka ki ku ke ko sa shi su se so ta chi tsu te to na ni nu ne no ha hi fu he ho ma mi mu me mo ya yu yo ra ri ru re ro wa wo n'.split(' ');
+/** How a kana is read, in Latin letters ("shi"); empty for a letter or a digit. */
+export function romajiOf(char: string): string {
+  const i = HIRAGANA.indexOf(char);
+  return ROMAJI[i >= 0 ? i : KATAKANA.indexOf(char)] ?? '';
+}
 
 const STEP = 0.7; // units between samples of a glyph
 
@@ -105,7 +119,8 @@ export function glyphOf(char: string): Glyph {
   if (g) return g;
   const strokes: Pt[][] = [];
   const parts: Pt[][][] = [];
-  for (const stroke of GLYPHS[char]) {
+  // A kana's strokes come as plain lines (src/kanaShapes.ts), one part each.
+  for (const stroke of GLYPHS[char] ?? KANA_STROKES[char]) {
     const pieces: Piece[][] = [[]];
     for (const p of stroke) {
       if (p === '|') pieces.push([]);

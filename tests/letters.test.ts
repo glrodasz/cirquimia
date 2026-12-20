@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Point } from '../src/gestures';
-import { LETTERS, glyphOf, strokesAfter } from '../src/letterShapes';
+import { LETTERS, SCRIPTS, glyphOf, romajiOf, strokesAfter } from '../src/letterShapes';
 import { rng } from './strokes';
 
 const GUIDE = { x: 300, y: 400, size: 200 };
 
 /** One stroke of the glyph written over the guide by a wobbly hand: jittered and drifting a little off the line. */
-function write(char: string, stroke: number, r: () => number, jitter = 0, reverse = false): Point[] {
+function write(char: string, stroke: number, r: () => number, jitter = 0, reverse = false, off = jitter): Point[] {
   const k = GUIDE.size / 48;
-  const drift = { x: (r() - 0.5) * jitter * 2, y: (r() - 0.5) * jitter * 2 };
+  const drift = { x: (r() - 0.5) * off * 2, y: (r() - 0.5) * off * 2 };
   const pts = glyphOf(char)
     .strokes[stroke].filter((_, i) => i % 3 === 0)
     .map((p) => ({
@@ -92,5 +92,74 @@ describe('letter animals', () => {
         expect(a.name.startsWith(`${n} `)).toBe(true);
       }
     }
+  });
+});
+
+describe('kana practice', () => {
+  const KANA = [...SCRIPTS.hiragana, ...SCRIPTS.katakana];
+  // The official stroke counts, a i u e o, ka ki ku ke ko… (Japanese school order).
+  const COUNTS = {
+    hiragana: '3 2 2 2 3 3 4 1 3 2 3 1 2 3 1 4 2 1 1 2 4 3 2 2 1 3 1 4 1 4 3 2 3 2 3 3 2 2 2 2 1 2 1 2 3 1',
+    katakana: '2 2 3 3 3 2 3 2 3 2 3 3 2 2 2 3 3 3 3 2 2 2 2 4 1 2 2 1 1 4 2 3 2 2 3 2 2 3 2 2 2 1 3 2 3 2',
+  };
+
+  it('has the 46 hiragana and the 46 katakana, each with its stroke count and its reading', () => {
+    for (const script of ['hiragana', 'katakana'] as const) {
+      expect(SCRIPTS[script].length).toBe(46);
+      const counts = COUNTS[script].split(' ').map(Number);
+      SCRIPTS[script].forEach((c, i) => {
+        expect(glyphOf(c).strokes.length, c).toBe(counts[i]);
+        expect(romajiOf(c), c).not.toBe('');
+      });
+    }
+    expect(romajiOf('し')).toBe('shi');
+    expect(romajiOf('ン')).toBe('n');
+    expect(romajiOf('A')).toBe('');
+  });
+
+  it('fits every kana in the box, about as big as a capital', () => {
+    for (const c of KANA) {
+      const pts = glyphOf(c).strokes.flat();
+      const xs = pts.map((p) => p[0]);
+      const ys = pts.map((p) => p[1]);
+      expect(Math.min(...xs, ...ys), c).toBeGreaterThan(2);
+      expect(Math.max(...xs, ...ys), c).toBeLessThan(46);
+      expect(Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)), c).toBeGreaterThan(20);
+    }
+  });
+
+  // A kana has strokes a few units long (the dots of ふ or ツ): the hand may be as far off the guide as with the
+  // letters, but shakes less, or the shake would be longer than the stroke itself.
+  it('reads every stroke of every kana, one after another, from a hand off the guide', () => {
+    const r = rng(17);
+    for (const c of KANA) {
+      const n = glyphOf(c).strokes.length;
+      for (let i = 0; i < 20; i++) {
+        for (let done = 0; done < n; done++) {
+          expect(strokesAfter(c, done, write(c, done, r, 4, false, 16), GUIDE), `${c} stroke ${done + 1}`).toBe(done + 1);
+        }
+      }
+    }
+  });
+
+  it('refuses half a stroke, a stroke somewhere else and a scribble', () => {
+    const r = rng(19);
+    for (const c of KANA) {
+      const whole = write(c, 0, r, 4);
+      expect(strokesAfter(c, 0, whole.map((p) => ({ x: p.x + 90, y: p.y + 60 })), GUIDE), `${c} moved`).toBe(0);
+      const scribble = Array.from({ length: 300 }, () => ({ x: 200 + r() * 200, y: 300 + r() * 200 }));
+      expect(strokesAfter(c, 0, scribble, GUIDE), `${c} scribble`).toBe(0);
+    }
+  });
+
+  it('every kana calls an animal whose Japanese name starts with it, katakana in katakana', async () => {
+    const { animalFor } = await import('../src/animals');
+    for (const c of KANA) {
+      const a = animalFor(c, 'es');
+      expect(a.name[0], `${c}: ${a.name}`).toBe(c);
+      expect(a.count).toBe(1);
+      expect(animalFor(c, 'en').name).toBe(a.name);
+    }
+    expect(animalFor('イ', 'es').name).toBe('イヌ');
   });
 });

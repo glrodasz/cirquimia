@@ -36,8 +36,31 @@ const BY_NUMBER: Record<Lang, Entry[]> = {
   en: [['🐥', 'chick'], ['🐟', 'fish'], ['🐷', 'piglets'], ['🐸', 'frogs'], ['🐝', 'bees'], ['🐌', 'snails'], ['🐭', 'mice'], ['🦋', 'butterflies'], ['🐞', 'ladybugs']],
 };
 
-/** The animal (or animals) a letter or digit calls, in `lang`. */
+/**
+ * For the kana: an animal whose Japanese name starts with it, the same whatever the game's language. Written in
+ * hiragana here; katakana shows the same name in katakana. No Japanese word starts with を or ん: を takes the
+ * mandarin duck's old spelling (をしどり, today おしどり), and ん just leaves a paw print.
+ */
+const BY_KANA: Record<string, Entry> = {
+  あ: ['🐜', 'あり'], い: ['🐕', 'いぬ'], う: ['🐇', 'うさぎ'], え: ['🦐', 'えび'], お: ['🐺', 'おおかみ'],
+  か: ['🐢', 'かめ'], き: ['🦊', 'きつね'], く: ['🐻', 'くま'], け: ['🐛', 'けむし'], こ: ['🐨', 'こあら'],
+  さ: ['🐒', 'さる'], し: ['🦌', 'しか'], す: ['🐦', 'すずめ'], せ: ['🦜', 'せきせいいんこ'], そ: ['🐟', 'そうぎょ'],
+  た: ['🦝', 'たぬき'], ち: ['🦋', 'ちょう'], つ: ['🐦', 'つばめ'], て: ['🐞', 'てんとうむし'], と: ['🐅', 'とら'],
+  な: ['🦥', 'なまけもの'], に: ['🐓', 'にわとり'], ぬ: ['🐃', 'ぬー'], ね: ['🐈', 'ねこ'], の: ['🐇', 'のうさぎ'],
+  は: ['🐝', 'はち'], ひ: ['🐑', 'ひつじ'], ふ: ['🦉', 'ふくろう'], へ: ['🐍', 'へび'], ほ: ['🐻‍❄️', 'ほっきょくぐま'],
+  ま: ['🦣', 'まんもす'], み: ['🪱', 'みみず'], む: ['🐿️', 'むささび'], め: ['🐠', 'めだか'], も: ['🐹', 'もるもっと'],
+  や: ['🐐', 'やぎ'], ゆ: ['🐆', 'ゆきひょう'], よ: ['🐦', 'よたか'],
+  ら: ['🦁', 'らいおん'], り: ['🐿️', 'りす'], る: ['🐦', 'るりびたき'], れ: ['🐼', 'れっさーぱんだ'], ろ: ['🐴', 'ろば'],
+  わ: ['🐊', 'わに'], を: ['🦆', 'をしどり'], ん: ['🐾', 'ん'],
+};
+const KATA = 0x60; // from a hiragana to its katakana
+const toKatakana = (s: string) => s.replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + KATA));
+
+/** The animal (or animals) a letter, digit or kana calls; `lang` is the game's language (the kana's are always Japanese). */
 export function animalFor(char: string, lang: Lang): Animal {
+  const hira = char >= 'ァ' && char <= 'ヶ' ? String.fromCharCode(char.charCodeAt(0) - KATA) : char;
+  const kana = BY_KANA[hira];
+  if (kana) return { emoji: kana[0], name: hira === char ? kana[1] : toKatakana(kana[1]), count: 1 };
   const n = Number(char);
   if (n >= 1 && n <= 9) {
     const [emoji, name] = BY_NUMBER[lang][n - 1];
