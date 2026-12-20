@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { heightAt, mulberry32, patchAt } from './noise';
 import { setGroundSurface } from './seat';
 import { GROUND_CELL, toScreenAligned, toWorld, type GenParams, type GroundPaint, type Layout } from './generator';
-import { DIORAMA, GLADE, RICH } from './look';
+import { ALBA, DIORAMA, GLADE, RICH } from './look';
 import { groundDetail, rockGeometry, surfaceDetail } from './diorama';
 import { stylize } from './glade';
 import { withFade } from './treeFade';
@@ -350,7 +350,8 @@ export function buildCover(layout: Layout, params: GenParams, paint: GroundPaint
   const bare = (x: number, z: number) => paint.dirtAt(x, z) * 0.9 + paint.scorchAt(x, z) * 0.85 + paint.waterAt(x, z);
 
   group.add(RICH ? buildGladeGround(layout.seedNum, paint, obstacles) : buildGround(layout.seedNum, paint));
-  if (RICH) {
+  // Alba keeps Bruma's faceted ground and grows the fanned tufts and small flowers on it.
+  if (RICH || ALBA) {
     buildGladeCover(group, layout, params, bare, paint);
     return group;
   }
@@ -428,8 +429,8 @@ function buildGladeCover(
   const bladeMat = stylize(soft({ vertexColors: true }), { paint: { scale: 0.9, amount: 0.25 } });
   const blades = instanced(bladeGeo, bladeMat, tuftSpots.length * PER_TUFT);
   blades.userData.thinnable = true;
-  const root = new THREE.Color(DIORAMA ? '#4d5a2a' : '#386a2e');
-  const tip = new THREE.Color(DIORAMA ? '#c3b76e' : '#8fb655');
+  const root = new THREE.Color(DIORAMA ? '#4d5a2a' : ALBA ? '#466353' : '#386a2e');
+  const tip = new THREE.Color(DIORAMA ? '#c3b76e' : ALBA ? '#a3bd8c' : '#8fb655');
   // Diorama: fresh green clumps among the straw, most where it is damp.
   const weed = new THREE.Color('#5c8a38');
   let n = 0;
@@ -465,8 +466,9 @@ function buildGladeCover(
     { head: 'round', colors: ['#e9a4c0', '#f0b8cf'], size: 0.75, stem: 0.8 }, // clover pink
   ];
   // Diorama: only small white and pale yellow heads, and fewer of them.
-  if (DIORAMA) KINDS.splice(0, KINDS.length, { head: 'round', colors: ['#f1eee2', '#fbf8ee'], size: 0.6, stem: 0.7 }, { head: 'round', colors: ['#e6d79a'], size: 0.5, stem: 0.6 });
-  const few = DIORAMA ? 0.6 : 1;
+  const SPARSE = DIORAMA || ALBA;
+  if (SPARSE) KINDS.splice(0, KINDS.length, { head: 'round', colors: ['#f1eee2', '#fbf8ee'], size: 0.6, stem: 0.7 }, { head: 'round', colors: ['#e6d79a'], size: 0.5, stem: 0.6 });
+  const few = SPARSE ? 0.6 : 1;
   const grows = (x: number, z: number) => bare(x, z) < 0.15 && paint.wetAt(x, z) < 0.5;
   const blooms: Array<{ x: number; z: number; kind: Bloom }> = [];
   const drifts = [
@@ -485,9 +487,9 @@ function buildGladeCover(
       if (grows(x, z)) blooms.push({ x, z, kind });
     }
   }
-  for (const [x, z] of scatter(rand, Math.round(500 * few * params.flores), 0, grows)) blooms.push({ x, z, kind: KINDS[DIORAMA ? Math.floor(rand() * KINDS.length) : 1 + Math.floor(rand() * 5)] });
+  for (const [x, z] of scatter(rand, Math.round(500 * few * params.flores), 0, grows)) blooms.push({ x, z, kind: KINDS[SPARSE ? Math.floor(rand() * KINDS.length) : 1 + Math.floor(rand() * 5)] });
 
-  const stems = instanced(new THREE.CylinderGeometry(0.012, 0.014, 0.3, 3, 1, true).translate(0, 0.15, 0), lambert({ color: DIORAMA ? '#6b6a3c' : '#5c8a3a' }), blooms.length);
+  const stems = instanced(new THREE.CylinderGeometry(0.012, 0.014, 0.3, 3, 1, true).translate(0, 0.15, 0), lambert({ color: DIORAMA ? '#6b6a3c' : ALBA ? '#5f7d5c' : '#5c8a3a' }), blooms.length);
   const heads = {
     round: instanced(new THREE.IcosahedronGeometry(0.065, 0), soft(), blooms.length),
     cup: instanced(new THREE.CylinderGeometry(0.08, 0.03, 0.06, 6).translate(0, 0.03, 0), soft(), blooms.length),

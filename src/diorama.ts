@@ -201,13 +201,18 @@ export function surfaceDetail<M extends THREE.Material>(mat: M, scale: number, a
 }
 
 /**
- * Pond water for the Diorama look, patched into Lambert: dark and clear in the middle, pale green shallows, a thin
+ * Pond water for the Diorama and Alba looks (each with its own `tint`), patched into Lambert: dark and clear in the middle, pale shallows, a thin
  * wet line at the shore, slow ripples that tilt the normal and small sun glints that drift. `uv` is the disc's own
  * (centre at 0.5), `time` is advanced by the caller.
  */
-export function waterSurface<M extends THREE.Material>(mat: M): { mat: M; time: { value: number } } {
+type Rgb = readonly [number, number, number];
+const MURKY = { shallow: [0.22, 0.36, 0.3], deep: [0.03, 0.13, 0.19], foam: [0.6, 0.68, 0.62] } as const;
+
+export function waterSurface<M extends THREE.Material>(mat: M, tint: { shallow: Rgb; deep: Rgb; foam: Rgb } = MURKY): { mat: M; time: { value: number } } {
   const time = { value: 0 };
-  mat.defines = { ...mat.defines, WATER_SURFACE: '', USE_UV: '' };
+  const vec3 = (c: Rgb) => `vec3( ${c.map((v) => v.toFixed(3)).join(', ')} )`;
+  const tints = { WATER_SHALLOW: vec3(tint.shallow), WATER_DEEP: vec3(tint.deep), WATER_FOAM: vec3(tint.foam) };
+  mat.defines = { ...mat.defines, WATER_SURFACE: '', USE_UV: '', ...tints };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.waterTime = time;
     shader.vertexShader = shader.vertexShader
@@ -247,13 +252,13 @@ export function waterSurface<M extends THREE.Material>(mat: M): { mat: M; time: 
           waterSlope = vec2( wRipple( wp + vec2( e, 0.0 ) ) - h, wRipple( wp + vec2( 0.0, e ) ) - h ) / e;
           // The bottom shows through near the shore and is lost in the middle.
           float depth = 1.0 - smoothstep( 0.35, 1.0, edge + ( h - 0.5 ) * 0.12 );
-          vec3 shallow = vec3( 0.22, 0.36, 0.3 );
-          vec3 deep = vec3( 0.03, 0.13, 0.19 );
+          vec3 shallow = WATER_SHALLOW;
+          vec3 deep = WATER_DEEP;
           diffuseColor.rgb = mix( shallow, deep, depth );
           // Pebbles and weed on the bottom, only where it is shallow.
           diffuseColor.rgb *= 1.0 - ( 1.0 - depth ) * smoothstep( 0.45, 0.7, wNoise( wp * 16.0 ) ) * 0.35;
           float foam = smoothstep( 0.93, 0.99, edge + ( wNoise( wp * 9.0 + waterTime * 0.2 ) - 0.5 ) * 0.08 );
-          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.6, 0.68, 0.62 ), foam * 0.5 );
+          diffuseColor.rgb = mix( diffuseColor.rgb, WATER_FOAM, foam * 0.5 );
           diffuseColor.a = mix( 0.82, 0.96, depth );
           // Sky caught on the ripple crests, and a scatter of sharp sun glints.
           diffuseColor.rgb += vec3( 0.2, 0.27, 0.32 ) * smoothstep( 0.5, 0.85, h ) * 0.22;
@@ -271,6 +276,7 @@ export function waterSurface<M extends THREE.Material>(mat: M): { mat: M; time: 
         totalEmissiveRadiance += vec3( 1.2, 1.18, 1.1 ) * waterGlint;`,
       );
   };
-  mat.customProgramCacheKey = () => 'water-surface';
+  const key = `water-surface-${JSON.stringify(tints)}`;
+  mat.customProgramCacheKey = () => key;
   return { mat, time };
 }

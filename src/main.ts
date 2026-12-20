@@ -19,7 +19,7 @@ import { Spells } from './spells';
 import { Combat, HERO_INK, letterPractice, showHitMe, type Difficulty } from './combat';
 import { Reticle } from './aim';
 import { dummyOf, spawnOf, type Kind } from './generator';
-import { DIORAMA, GLADE, LOOK, RICH } from './look';
+import { ALBA, DIORAMA, GLADE, LOOK, RICH } from './look';
 import { setDetailLite } from './diorama';
 import { Bloom } from './glade';
 import { LANG, t } from './i18n';
@@ -42,7 +42,7 @@ import { BENCH, Bench } from './bench';
 import { AZIMUTH, FOV, INSET_Y, frameCamera, playAreaFor, tapLimitX, walkable } from './playArea';
 
 // "Bruma" palette: muted, cool blue-green morning light. Glade: warm late-afternoon haze.
-const SKY = new THREE.Color(DIORAMA ? '#a9a290' : GLADE ? '#e3d6b4' : '#c9d3d1');
+const SKY = new THREE.Color(DIORAMA ? '#a9a290' : GLADE ? '#e3d6b4' : ALBA ? '#ccd3c9' : '#c9d3d1');
 const isTouch = matchMedia('(pointer: coarse)').matches;
 
 // No canvas MSAA: the scene is drawn into a multisampled target and only a fullscreen quad reaches the canvas.
@@ -72,11 +72,13 @@ scene.background = SKY;
 scene.fog = new THREE.Fog(SKY, 30, 70);
 
 // Diorama: little fill and a hard, high-contrast sun, like a model photographed outdoors.
-scene.add(DIORAMA ? new THREE.HemisphereLight('#c4d2e8', '#3d3222', 0.5) : GLADE ? new THREE.HemisphereLight('#d9e4f2', '#5a4a2a', 0.85) : new THREE.HemisphereLight('#e4eef0', '#4f5f5a', 1.5));
+// Alba: Bruma's cool fill turned down and a warmer, stronger sun, so the facets and the figures cast real shadows.
+scene.add(DIORAMA ? new THREE.HemisphereLight('#c4d2e8', '#3d3222', 0.5) : GLADE ? new THREE.HemisphereLight('#d9e4f2', '#5a4a2a', 0.85) : ALBA ? new THREE.HemisphereLight('#dfeaf0', '#46544a', 1.05) : new THREE.HemisphereLight('#e4eef0', '#4f5f5a', 1.5));
 // Glade's sun is low and golden: longer, softer shadows that model every tuft and stone.
-const sun = new THREE.DirectionalLight(DIORAMA ? '#fff0d8' : GLADE ? '#ffdaa8' : '#f2f4f0', DIORAMA ? 4.4 : GLADE ? 3.2 : 1.9);
+const sun = new THREE.DirectionalLight(DIORAMA ? '#fff0d8' : GLADE ? '#ffdaa8' : ALBA ? '#fff2df' : '#f2f4f0', DIORAMA ? 4.4 : GLADE ? 3.2 : ALBA ? 2.8 : 1.9);
 if (DIORAMA) sun.position.set(9, 11, -6);
 else if (GLADE) sun.position.set(11, 9, 3);
+else if (ALBA) sun.position.set(10, 12, -1);
 else sun.position.set(8, 15, 6);
 sun.castShadow = initial.shadows;
 // Shadow sharpness is set as world units per shadow texel; fitCamera() sizes the shadow box to what
@@ -90,6 +92,7 @@ sun.shadow.normalBias = 0.03;
 // Same five shadow taps either way; Glade spreads them wider for a soft penumbra.
 if (GLADE) sun.shadow.radius = 3.5;
 if (DIORAMA) sun.shadow.radius = 1.6;
+if (ALBA) sun.shadow.radius = 2;
 scene.add(sun, sun.target);
 
 setDetailLite(quality.tier !== 'high');
@@ -386,6 +389,8 @@ if (bloom) {
   final.defines.BLOOM = '';
   final.uniforms.tBloom = { value: bloom.texture };
 }
+// Alba grades too, lightly, and without the bloom.
+if (ALBA) final.defines.GRADE_ALBA = '';
 const blurQuad = new FullScreenQuad(shrink);
 const finalQuad = new FullScreenQuad(final);
 // Diorama: a thin sharp band and a much wider blur, the shallow focus of a close-up lens.
@@ -394,6 +399,13 @@ if (DIORAMA) {
   FOCUS.strength.value = 4.6;
   FOCUS.band.value = 0.055;
   FOCUS.ramp.value = 0.3;
+}
+// Alba: the same lens, a little less extreme.
+if (ALBA) {
+  hBlur.defines.WIDE = vBlur.defines.WIDE = '';
+  FOCUS.strength.value = 3.6;
+  FOCUS.band.value = 0.07;
+  FOCUS.ramp.value = 0.32;
 }
 const BLUR_STRENGTH = FOCUS.strength.value;
 

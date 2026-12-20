@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { dentBase, heightAt, mulberry32 } from './noise';
 import type { Obstacle } from './meadow';
 import type { Feature, Kind, Layout } from './generator';
-import { DIORAMA, GLADE, RICH, leafTint, stoneTint } from './look';
+import { ALBA, DIORAMA, GLADE, RICH, leafTint, stoneTint } from './look';
 import { rockGeometry, surfaceDetail, waterSurface } from './diorama';
 import { stylize } from './glade';
 
@@ -334,8 +334,11 @@ function along(c: Ctx, x: number, z: number, ax: number, az: number, length: num
 
 /** A still pond in its own hollow, with reeds, lily pads and shore stones. The water itself is not walkable. */
 /** Diorama's living water surface; every pond shares the one clock. */
+/** Alba keeps Bruma's clear lagoon blue under the ripples. */
+const LAGOON = { shallow: [0.42, 0.62, 0.64], deep: [0.1, 0.33, 0.47], foam: [0.82, 0.9, 0.9] } as const;
+
 function ripple(c: Ctx) {
-  const { mat, time } = waterSurface(new THREE.MeshLambertMaterial({ transparent: true }));
+  const { mat, time } = waterSurface(new THREE.MeshLambertMaterial({ transparent: true }), ALBA ? LAGOON : undefined);
   c.animators.push((t) => (time.value = t));
   return mat;
 }
@@ -386,7 +389,7 @@ function estanque(f: Feature, c: Ctx) {
   const water = new THREE.Mesh(
     geo,
     // Clear lagoon blue rather than murky green, so it reads as open water you can draw from.
-    DIORAMA
+    DIORAMA || ALBA
       ? ripple(c)
       : GLADE
       ? new THREE.MeshLambertMaterial({ color: '#79b7b0', emissive: '#2f7a7c', emissiveIntensity: 0.4, transparent: true, opacity: 0.86 })
@@ -407,7 +410,7 @@ function estanque(f: Feature, c: Ctx) {
   );
   shallows.position.set(f.x, level + 0.004, f.z);
   // Diorama's water shades its own depth and shore.
-  if (!DIORAMA) c.group.add(deep, shallows);
+  if (!DIORAMA && !ALBA) c.group.add(deep, shallows);
   // Whoever walks up to the water stops with their boots at its edge: the body (0.12 round) ends on the waterline.
   c.obstacles.push({ x: f.x, z: f.z, r: R * 0.92 - SHORE });
 
@@ -484,7 +487,7 @@ function fogata(f: Feature, c: Ctx) {
   dummy.scale.set(0.24 * FIRE, 0.9 * FIRE, 0.24 * FIRE);
   c.wood.add('#6b5a4c');
   along(c, lx, lz, Math.cos(f.rot), Math.sin(f.rot), 0.9 * FIRE, 0.16 * FIRE);
-  if (DIORAMA) fireGlow(f, c);
+  if (DIORAMA || ALBA) fireGlow(f, c);
   if (f.animated) addMotes(c, f, 10, 0.15 * FIRE, '#ffb36b', 0.7);
 }
 
