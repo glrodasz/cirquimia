@@ -113,6 +113,8 @@ class Fighter<B extends Body = Body> {
   /** The symbol it just stored, traced over its head in its ink so others can tell what it holds. */
   private readonly sketch = document.createElementNS(SVG_NS, 'svg');
   private readonly sketchPath = document.createElementNS(SVG_NS, 'path');
+  /** The same trace, wider and pale, under the ink: the symbol reads over grass, water or a coat of its own colour. */
+  private readonly sketchHalo = document.createElementNS(SVG_NS, 'path');
   /** The soft halo behind the alchemist that says "this one is you" while it stands still (the hero only). */
   private mark: THREE.Mesh | null = null;
   /** How faint the body is drawn (1 = solid), and where it is easing to. */
@@ -146,8 +148,9 @@ class Fighter<B extends Body = Body> {
     this.sketch.setAttribute('class', 'sketch');
     this.sketch.setAttribute('viewBox', '0 0 40 40');
     this.sketch.style.color = ink;
-    this.sketchPath.setAttribute('pathLength', '1');
-    this.sketch.append(this.sketchPath);
+    this.sketchHalo.setAttribute('class', 'halo');
+    for (const path of [this.sketchHalo, this.sketchPath]) path.setAttribute('pathLength', '1');
+    this.sketch.append(this.sketchHalo, this.sketchPath);
     this.sketch.style.display = 'none';
     document.body.append(this.sketch);
   }
@@ -157,7 +160,8 @@ class Fighter<B extends Body = Body> {
   drawSketch(shape: Sketch | { path: string }, seconds: number, keep = false) {
     if (this.down) return;
     this.sketch.classList.toggle('held', keep);
-    this.sketchPath.setAttribute('d', typeof shape === 'string' ? SKETCH_PATH[shape] : shape.path);
+    const d = typeof shape === 'string' ? SKETCH_PATH[shape] : shape.path;
+    for (const path of [this.sketchHalo, this.sketchPath]) path.setAttribute('d', d);
     this.sketch.style.setProperty('--draw', `${seconds}s`);
     this.sketch.style.display = '';
     this.sketch.classList.remove('drawing');
