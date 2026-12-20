@@ -435,6 +435,7 @@
       .animal .name b { color: var(--g-red); font-size: 1.3em; font-weight: 700; }
       /* A kana's animal: how its name is read, small under it. */
       .animal .name small { display: block; margin-top: 3px; color: var(--g-soft); font: 500 14px/1 var(--g-font); letter-spacing: .04em; text-align: center; }
+      .animal .name small b { font-size: 1em; }
       /* A watermark, never a control: clear at first, then it fades back and stays out of the way. */
       #device-hint { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none; display: flex; align-items: center; gap: 7px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 6px 12px; border-radius: 999px; background: var(--hud-bg); color: var(--hud-fg); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font: 600 12px/1.25 system-ui, -apple-system, sans-serif; text-align: center; animation: device-hint 6s ease-in-out both; }
       #device-hint[hidden] { display: none; }

@@ -181,5 +181,11 @@ describe('kana practice', () => {
     for (const c of KANA) expect(animalFor(c, 'es').reading, c).toMatch(/^[A-ZŌŪ][a-zāēīōū ]*$/);
     expect(animalFor('い', 'es').reading).toBe('Inu');
     expect(animalFor('A', 'es').reading).toBeUndefined();
+    // The part of the reading that is the kana itself, to mark it like the kana in the name.
+    const marked = (c: string) => {
+      const a = animalFor(c, 'es');
+      return a.reading!.slice(0, a.syllable);
+    };
+    expect(['い', 'き', 'し', 'つ', 'ぬ', 'お', 'ち', 'を', 'ん', 'キ'].map(marked)).toEqual(['I', 'Ki', 'Shi', 'Tsu', 'Nū', 'Ō', 'Ch', 'O', 'N', 'Ki']);
   });
 });

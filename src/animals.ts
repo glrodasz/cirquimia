@@ -2,6 +2,7 @@
 // a number calls that many little animals. They are emoji, so every device already has them.
 
 import type { Locale as Lang } from './i18n/locale';
+import { romajiOf } from './letterShapes';
 
 export interface Animal {
   emoji: string;
@@ -11,6 +12,8 @@ export interface Animal {
   count: number;
   /** A kana's animal: how its name is read, in Latin letters ("Inu"), shown small under it. */
   reading?: string;
+  /** How many letters at the start of the reading are the kana just written ("I" of "Inu", "Ki" of "Kitsune"). */
+  syllable?: number;
 }
 
 type Entry = [emoji: string, name: string, reading?: string];
@@ -63,7 +66,15 @@ const toKatakana = (s: string) => s.replace(/[ぁ-ゖ]/g, (c) => String.fromChar
 export function animalFor(char: string, lang: Lang): Animal {
   const hira = char >= 'ァ' && char <= 'ヶ' ? String.fromCharCode(char.charCodeAt(0) - KATA) : char;
   const kana = BY_KANA[hira];
-  if (kana) return { emoji: kana[0], name: hira === char ? kana[1] : toKatakana(kana[1]), count: 1, reading: kana[2] };
+  if (kana) {
+    // The kana's own reading at the start of the name's: "shi" of "Shika". Where a sound changes it (ち in ちょう is
+    // "ch" of "Chō", を is read "o"), as much as they share, and at least the first letter.
+    const plain = (kana[2] ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const own = romajiOf(char);
+    let shared = 0;
+    while (shared < own.length && plain[shared] === own[shared]) shared++;
+    return { emoji: kana[0], name: hira === char ? kana[1] : toKatakana(kana[1]), count: 1, reading: kana[2], syllable: Math.max(1, shared) };
+  }
   const n = Number(char);
   if (n >= 1 && n <= 9) {
     const [emoji, name] = BY_NUMBER[lang][n - 1];
@@ -135,7 +146,9 @@ export function showAnimal(animal: Animal, from: { x: number; y: number }, to: {
   });
   if (animal.reading) {
     const reading = document.createElement('small');
-    reading.textContent = animal.reading;
+    const own = document.createElement('b');
+    own.textContent = animal.reading.slice(0, animal.syllable ?? 1);
+    reading.append(own, animal.reading.slice(animal.syllable ?? 1));
     name.append(reading);
   }
   box.append(name);
