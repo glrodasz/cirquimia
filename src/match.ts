@@ -52,7 +52,7 @@ export interface MatchControls {
   restart(): void;
 }
 
-/** A match against someone: what Go to battle starts again from training. */
+/** A match against someone: the last one chosen, whose icon Go to battle wears in training. */
 type Battle = 'duel' | 'horde';
 
 interface Saved {
@@ -136,7 +136,9 @@ export function firstRealMatchEnded(): boolean {
 
 /**
  * Player-facing match controls, top left (the gear on the right is for developers): Training, always one tap away,
- * and New game, which opens the picker: a Duel against the computer (rivals and difficulty) or the Horde.
+ * and New game, which opens the picker: a Duel against the computer (rivals and difficulty), the Horde, or
+ * Writing (the letter practice for children). While training, Go to battle stands in for New game and opens the
+ * same picker.
  */
 export function mountMatchControls(match: MatchControls) {
   const saved = load();
@@ -162,21 +164,19 @@ export function mountMatchControls(match: MatchControls) {
     return b;
   };
   const trainBtn = button('training', rivalsIcon(0), t.match.train, t.match.trainAria);
-  // The kids' letter practice is not a mode of its own: its button only shows in training, right after Training.
-  const kidsBtn = button('kids', lettersIcon(), t.letters.cap, t.letters.aria);
-  kidsBtn.hidden = true;
   const newBtn = button('newgame', newGameIcon(), t.match.newGame, t.match.newGameAria);
   newBtn.setAttribute('aria-haspopup', 'dialog');
 
-  // Training has one clear way back: the last battle chosen (duel with its rivals and level, or the horde).
-  // New game hides meanwhile, so the two do not compete.
+  // Training has one clear way out: Go to battle, which opens the New game picker (a tap that started a match right
+  // away gave no choice of what to play). New game hides meanwhile, so the two do not compete.
   let battle: Battle = load().battle ?? 'duel';
   const battleBtn = document.createElement('button');
   battleBtn.type = 'button';
   battleBtn.id = 'battle-btn';
   battleBtn.hidden = true;
+  battleBtn.setAttribute('aria-haspopup', 'dialog');
   stopPointer(battleBtn);
-  battleBtn.addEventListener('click', () => start(battle, match.rivals, match.difficulty, battleBtn));
+  battleBtn.addEventListener('click', () => (pickerOpen ? closePicker() : openPicker()));
   box.append(battleBtn);
 
   const toast = document.createElement('div');
@@ -188,13 +188,9 @@ export function mountMatchControls(match: MatchControls) {
     const training = match.mode === 'training';
     trainBtn.classList.toggle('on', training && !match.kids);
     trainBtn.setAttribute('aria-pressed', String(training && !match.kids));
-    kidsBtn.hidden = !training;
-    kidsBtn.classList.toggle('on', match.kids);
-    kidsBtn.setAttribute('aria-pressed', String(match.kids));
     if (!training) battle = match.mode as Battle;
     battleBtn.hidden = !training;
     newBtn.hidden = training;
-    if (pickerOpen && training) closePicker(false);
     battleBtn.innerHTML = `${battle === 'horde' ? hordeIcon() : rivalsIcon(match.rivals)}<span class="cap">${t.match.toBattle}</span>`;
     save({ mode: match.mode, battle, rivals: match.rivals, difficulty: match.difficulty, kids: match.kids });
     fit();
@@ -210,7 +206,7 @@ export function mountMatchControls(match: MatchControls) {
       .filter((x) => x > 0);
     const over = () => box.getBoundingClientRect().right > Math.min(innerWidth, ...lefts) - 8;
     if (phone.matches || over()) box.classList.add('icons');
-    // Training's row has one button more (the kids' letters): Go to battle gives way, first its icon, then its size.
+    // Where Training and Go to battle still do not fit, Go to battle gives way, first its icon, then its size.
     if (over()) box.classList.add('tight');
     if (over()) box.classList.add('tighter');
     if (over()) box.classList.add('tiniest'); // the narrowest phones: its icon alone
@@ -254,7 +250,7 @@ export function mountMatchControls(match: MatchControls) {
     closePicker(false);
     match.set(mode, rivals, level, kids);
     match.restart();
-    restarted(from === pickerCard ? newBtn : from);
+    restarted(from === pickerCard ? opener() : from);
   };
 
   // The rivals and difficulty pointer once, at the start of the match after the first victory: now at New game.
@@ -288,7 +284,10 @@ export function mountMatchControls(match: MatchControls) {
     unspot();
   };
 
-  // ---- New game: a grimoire sheet with the two ways to play side by side (stacked on phones). ----
+  // ---- New game: a grimoire sheet with Duel on the left and, sharing its height on the right, the Horde and
+  // Writing, the letter practice for children (all three stacked on phones). ----
+  /** The button that opens the picker: New game, or Go to battle while training. */
+  const opener = () => (newBtn.hidden ? battleBtn : newBtn);
   const picker = document.createElement('div');
   picker.id = 'newgame';
   picker.hidden = true;
@@ -316,6 +315,9 @@ export function mountMatchControls(match: MatchControls) {
     `<p>${p.hordeBody}</p>` +
     `<p class="waves">${p.waves}</p>` +
     `<button type="button" class="play" data-play="horde">${p.playHorde}</button></section>` +
+    `<section class="mode abc" aria-labelledby="newgame-abc"><div class="head"><span class="disc">${lettersIcon()}</span><h3 id="newgame-abc">${p.abc}</h3></div>` +
+    `<p>${p.abcBody}</p>` +
+    `<button type="button" class="play" data-play="abc">${p.playAbc}</button></section>` +
     `</div></div>`;
   for (const type of ['pointerdown', 'pointerup', 'pointermove']) picker.addEventListener(type, (e) => e.stopPropagation());
   document.body.append(picker);
@@ -327,6 +329,7 @@ export function mountMatchControls(match: MatchControls) {
     for (const b of picker.querySelectorAll<HTMLButtonElement>('[data-level]')) b.setAttribute('aria-pressed', String(b.dataset.level === pickLevel));
     picker.querySelector('.duel')!.classList.toggle('current', match.mode === 'duel');
     picker.querySelector('.horde')!.classList.toggle('current', match.mode === 'horde');
+    picker.querySelector('.abc')!.classList.toggle('current', match.kids);
   };
   let pickerOpen = false;
   const openPicker = () => {
@@ -338,7 +341,7 @@ export function mountMatchControls(match: MatchControls) {
     pickerOpen = true;
     void picker.offsetWidth;
     picker.classList.add('show');
-    newBtn.setAttribute('aria-expanded', 'true');
+    for (const b of [newBtn, battleBtn]) b.setAttribute('aria-expanded', 'true');
     pickerCard.focus({ preventScroll: true });
   };
   function closePicker(refocus = true) {
@@ -346,8 +349,8 @@ export function mountMatchControls(match: MatchControls) {
     pickerOpen = false;
     picker.classList.remove('show');
     picker.hidden = true;
-    newBtn.setAttribute('aria-expanded', 'false');
-    if (refocus) newBtn.focus({ preventScroll: true });
+    for (const b of [newBtn, battleBtn]) b.setAttribute('aria-expanded', 'false');
+    if (refocus) opener().focus({ preventScroll: true });
   }
   picker.querySelector('.x')!.addEventListener('click', () => closePicker());
   picker.addEventListener('click', (e) => e.target === picker && closePicker());
@@ -365,11 +368,13 @@ export function mountMatchControls(match: MatchControls) {
     });
   }
   for (const b of picker.querySelectorAll<HTMLButtonElement>('[data-play]')) {
-    b.addEventListener('click', () => start(b.dataset.play as Mode, pickRivals, pickLevel, pickerCard));
+    b.addEventListener('click', () => {
+      if (b.dataset.play === 'abc') start('training', undefined, undefined, pickerCard, true);
+      else start(b.dataset.play as Mode, pickRivals, pickLevel, pickerCard);
+    });
   }
 
   trainBtn.addEventListener('click', () => start('training', undefined, undefined, trainBtn));
-  kidsBtn.addEventListener('click', () => start('training', undefined, undefined, kidsBtn, true));
   newBtn.addEventListener('click', () => (pickerOpen ? closePicker() : openPicker()));
 
   render();
