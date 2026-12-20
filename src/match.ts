@@ -284,8 +284,8 @@ export function mountMatchControls(match: MatchControls) {
     unspot();
   };
 
-  // ---- New game: a grimoire sheet with the two ways to play side by side (stacked on phones), and under them
-  // Writing, the letter practice for children. ----
+  // ---- New game: a grimoire sheet with Duel on the left and, sharing its height on the right, the Horde and
+  // Writing, the letter practice for children (all three stacked on phones). ----
   /** The button that opens the picker: New game, or Go to battle while training. */
   const opener = () => (newBtn.hidden ? battleBtn : newBtn);
   const picker = document.createElement('div');

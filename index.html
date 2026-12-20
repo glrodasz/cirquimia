@@ -902,10 +902,8 @@
       #newgame .x { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; padding: 0; border: 0; background: transparent; color: var(--g-ink); font: 300 30px/1 var(--g-font); opacity: .75; cursor: pointer; }
       #newgame .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
       #newgame .mode { display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 14px; box-shadow: inset 0 0 0 1px rgba(31,26,21,.45); }
-      /* Writing (the letter practice for children) lies under the two ways to play, across the sheet. */
-      #newgame .mode.abc { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 14px; }
-      #newgame .mode.abc p { grid-column: 1; }
-      #newgame .mode.abc .play { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 0 22px; }
+      /* Duel, the tall one, on the left; Horde and Writing (the letter practice for children) share its height on the right. */
+      #newgame .mode.duel { grid-row: 1 / span 2; }
       #newgame .mode.abc .hud-icon { color: var(--g-ink); }
       #newgame .mode.current { box-shadow: inset 0 0 0 1px var(--g-red), inset 0 0 0 3px rgba(163,39,28,.12); }
       #newgame .head { display: flex; align-items: center; gap: 8px; }
@@ -932,7 +930,7 @@
       #newgame .play:active, #newgame .opt:active { transform: scale(.97); }
       #newgame :is(.opt, .play, .x):focus-visible { outline: 1px solid var(--g-red); outline-offset: 2px; }
       @media (hover: hover) { #newgame .opt:not([aria-pressed="true"]):hover { background: rgba(31,26,21,.06); } }
-      @media (max-width: 559.98px) { #newgame .modes { grid-template-columns: 1fr; gap: 10px; } #newgame .card { padding: 16px 14px 14px; } #newgame h2 { margin-bottom: 10px; } #newgame .mode { padding: 12px; } #newgame .play { height: 44px; } #newgame .mode.abc { display: flex; } #newgame .mode.abc .play { margin-top: 2px; } }
+      @media (max-width: 559.98px) { #newgame .modes { grid-template-columns: 1fr; gap: 10px; } #newgame .card { padding: 16px 14px 14px; } #newgame h2 { margin-bottom: 10px; } #newgame .mode { padding: 12px; } #newgame .play { height: 44px; } #newgame .mode.duel { grid-row: auto; } }
       /* A zoomed-in page (src/zoomGuard.ts): the menus fit the part of the page that is visible, so they can always be closed. */
       html.zoomed :is(#newgame, #rank, #match-end, #dev-modal, #help, #gpu-notice) { inset: auto; top: var(--zoom-top); left: var(--zoom-left); width: var(--zoom-width); height: var(--zoom-height); box-sizing: border-box; }
       html.zoomed :is(#newgame, #rank, #match-end, #dev-modal, #gpu-notice) { padding: 8px; }

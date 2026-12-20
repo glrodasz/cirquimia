@@ -225,13 +225,16 @@ export class Letters {
     this.root.hidden = !this.on || this.host.covered();
     if (this.root.hidden) return;
     const hero = this.host.toScreen(this.host.hero(), 1.9);
+    // The scarecrow is the one who talks: a bubble by the guide pointed at nothing.
+    const scarecrow = this.host.dummy();
+    const speaker = scarecrow ? this.host.toScreen(scarecrow, 0.85) : hero;
     // Hidden and shown once, not every frame: showing it again would restart its fade-in.
     if (!this.inHand || this.praise > 0) this.cue.hidden = true;
 
     if (this.praise > 0) {
       this.praise -= dt;
       // The animal the letter called is the praise; only the last one adds a word.
-      if (this.praiseAll) this.say(t.letters.allDone, hero, dt);
+      if (this.praiseAll) this.say(t.letters.allDone, speaker, dt);
       else this.bubble.hidden = true;
       this.place(null, dt);
       if (this.praise <= 0) {
@@ -270,7 +273,7 @@ export class Letters {
     this.size = boxSize();
     const at = this.centred(dt);
     this.place(at, dt);
-    this.say(t.letters.draw(this.letter), { x: at.x - this.size * 0.42, y: at.y - this.size / 2 + 8 }, dt, at.y + this.size / 2 - 8);
+    this.say(t.letters.draw(this.letter), speaker, dt);
   }
 
   /** Centred across the screen around where the alchemist started, clear of the HUD and the sheet. */
