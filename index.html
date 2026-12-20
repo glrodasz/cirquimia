@@ -213,6 +213,10 @@
       :is(#match, #match-time) { transition: opacity .5s ease; }
       :is(#help-btn, #book-btn, #rank-btn, #sound-btn) { transition: transform .15s, opacity .5s ease; }
       #dev-gear { transition: opacity .5s ease, transform .3s; }
+      /* The tutorial: no HUD but the sound button, which takes the corner. */
+      body.lesson :is(#match, #book-btn, #rank-btn, #match-spot) { visibility: hidden; }
+      body.lesson #sound-btn { right: max(12px, env(safe-area-inset-right)); }
+      .dev body.lesson #sound-btn { right: calc(max(12px, env(safe-area-inset-right)) + 48px); }
       body :is(#match, #match-time, #help-btn, #book-btn, #rank-btn, #sound-btn, #dev-gear).hud-dim { opacity: .4; }
       body :is(#match, #match-time, #help-btn, #book-btn, #rank-btn, #sound-btn, #dev-gear).hud-near { opacity: .12; transition-duration: .2s; }
       /* The help is an alchemist's book: leather cover, gold-stamped title, parchment pages that flip over from the spine.
