@@ -103,7 +103,7 @@ Handy URL parameters:
 | Parameter | Effect |
 | --- | --- |
 | `?seed=anything` | Reproduces a meadow |
-| `?look=alba`, `?look=bruma`, `?look=glade` | Switches to Alba (Bruma's low-poly meadow through Diorama's lens and light), the earlier low-poly Bruma look or the warm Glade look (Diorama is the default) |
+| `?look=diorama`, `?look=bruma`, `?look=glade` | Switches to the realistic Diorama look, the earlier low-poly Bruma look or the warm Glade look (Alba is the default: Bruma's low-poly meadow through Diorama's lens and light) |
 | `?tutorial` | Replays the first-match tutorial and the fire and water hints |
 | `?dev` | Shows the gear with the developer panel: new meadow, seed, generator sliders, tilt-shift and FPS toggles, look switch |
 | `?gpu=none` / `?gpu=software` | Forces the hardware-acceleration notice, for testing |
@@ -157,7 +157,7 @@ docs/           diagrams
 | `features.ts` | Builds each feature (menhir ring, wall, boulders, pond, campfire, crystals, rune circle, palisade, cart, logs, banner), batched into a few InstancedMeshes |
 | `world.ts` | Generates/rebuilds the meadow, checks walkability (flood fill from the spawn) and drops the most blocking feature until enough is walkable |
 | `meadow.ts` | Terrain, trees, rocks, grass, flowers, mushrooms (all instanced) |
-| `look.ts`, `diorama.ts`, `glade.ts` | Diorama (default), Alba, Bruma and Glade looks; Diorama's ground, stone and water shaders; the Glade shader touch |
+| `look.ts`, `diorama.ts`, `glade.ts` | Alba (default), Diorama, Bruma and Glade looks; Diorama's ground, stone and water shaders; the Glade shader touch |
 | `character.ts` | The alchemist: build, walk animation, obstacle sliding, falling and getting up |
 | `path.ts` | Pathfinding around obstacles |
 | `pointer.ts` | Tells taps from drawings, finger by finger |

@@ -203,7 +203,7 @@ function flags(): Array<[string, Flag[]]> {
           },
           actions: [restart('cirquimia.match')],
         },
-        { label: t.dev.flags.look, state: raw('cirquimia.look.v2'), actions: [restart('cirquimia.look.v2')] },
+        { label: t.dev.flags.look, state: raw('cirquimia.look.v3'), actions: [restart('cirquimia.look.v3')] },
         { label: t.dev.flags.lang, state: raw('cirquimia.lang'), actions: [restart('cirquimia.lang')] },
       ],
     ],
@@ -292,7 +292,7 @@ export function mountDevTools(world: World, onGenerated: () => void, quality: Qu
   // Visual style experiment: switching reloads with the other look.
   const lookRow = el('div', { class: 'dev-row' });
   lookRow.append(el('label', {}, t.dev.look));
-  for (const [name, label] of [['diorama', 'Diorama'], ['alba', 'Alba'], ['bruma', 'Bruma'], ['glade', 'Glade']] as const) {
+  for (const [name, label] of [['alba', 'Alba'], ['diorama', 'Diorama'], ['bruma', 'Bruma'], ['glade', 'Glade']] as const) {
     const button = el('button', { type: 'button', class: 'dev-toggle', 'aria-pressed': String(LOOK === name) }, label);
     button.addEventListener('click', () => LOOK !== name && setLook(name));
     lookRow.append(button);
