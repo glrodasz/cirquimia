@@ -285,6 +285,8 @@ class Fighter<B extends Body = Body> {
       this.sketch.style.transform = `translate(${projected.x}px, ${projected.y}px)`;
     }
     this.sketch.classList.toggle('off', !visible);
+    // With no bar under it (the writing practice), the sketch comes down to where the bar would be.
+    this.sketch.classList.toggle('barless', this.barless);
   }
 
   /** Keeps the "you" triangle on the ground in front of the alchemist, pointing at it; hidden once it falls. */
