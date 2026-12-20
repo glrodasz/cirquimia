@@ -79,7 +79,7 @@ if (!PORTAL) try {
 }
 
 type Line = [title: string, body: string];
-/** The symbols training lays a traceable guide for. */
+/** The seals training lays a traceable guide for. */
 export type GuideShape = 'square' | 'circle' | 'rhombus' | 'triangle' | 'triangleDown' | 'pentagram' | 'spiral';
 interface Lesson {
   draw: Line;
@@ -128,10 +128,10 @@ const es = {
     lost: (level: string) => `Has caído en combate · ${level}`,
     spotTitle: '¿Quieres más reto?',
     spotBody: 'Toca «Nuevo juego» para cambiar rivales y dificultad, o probar la Horda.',
-    trainTip: 'Practica los símbolos sin rivales y vuelve más fuerte.',
+    trainTip: 'Practica los sellos sin rivales y vuelve más fuerte.',
     train: 'Entrenar',
     toBattle: 'Ir al combate',
-    trainAria: 'Entrenar: practica los símbolos con un espantapájaros',
+    trainAria: 'Entrenar: practica los sellos con un espantapájaros',
     newGame: 'Nuevo juego',
     newGameAria: 'Nuevo juego: elige Duelo u Horda',
     picker: {
@@ -220,11 +220,11 @@ const es = {
     title: 'Cómo jugar',
     slides: [
       ['Muévete', 'Toca el <b>suelo</b>|Tu alquimista camina hasta allí'],
-      ['Dibuja un símbolo', 'Traza el símbolo para lanzar|Un símbolo nuevo reemplaza el anterior'],
+      ['Dibuja un sello', 'Traza el sello para lanzar|Un sello nuevo reemplaza el anterior'],
       ['Lánzalo', 'Toca al <b>rival</b> para lanzarlo|Toca a tu alquimista para soltarlo'],
     ],
     // Pages 2 and 3 with a mouse.
-    desk: ['Traza el símbolo para lanzar|Un símbolo nuevo reemplaza el anterior', 'Haz clic en el <b>rival</b> para lanzarlo|Haz clic en tu alquimista para soltarlo'],
+    desk: ['Traza el sello para lanzar|Un sello nuevo reemplaza el anterior', 'Haz clic en el <b>rival</b> para lanzarlo|Haz clic en tu alquimista para soltarlo'],
     // The two ways to walk, one step each: pointing at the map, and the stick or the keys.
     moveWays: {
       tap: 'Toca el <b>mapa</b> para caminar hasta allí',
@@ -233,10 +233,10 @@ const es = {
       keys: 'O camina con <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> o las flechas',
     },
     close: 'Cerrar',
-    bookButton: 'Libro: símbolos y cómo jugar',
-    symbolsButton: 'Símbolos',
+    bookButton: 'Libro: sellos y cómo jugar',
+    symbolsButton: 'Sellos',
     language: 'Idioma',
-    shapesTitle: 'Símbolos disponibles',
+    shapesTitle: 'Sellos disponibles',
     roles: { circle: 'Muro de defensa', square: 'Ataque de tierra', triangle: 'Ataque de fuego', triangleDown: 'Ataque de agua', rhombus: 'Curación', pentagram: 'Ataque múltiple de tierra', spiral: 'Enredadera que atrapa', hourglass: 'Explosión', fireStar: 'Estrella de fuego', waterStar: 'Estrella de agua', blastStar: 'Estrella explosiva' },
     names: { circle: 'Muro', square: 'Tierra', triangle: 'Fuego', triangleDown: 'Agua', rhombus: 'Cura', pentagram: 'Estrella', hourglass: 'Explosión', fireStar: 'Estrella de fuego', waterStar: 'Estrella de agua', blastStar: 'Estrella explosiva', spiral: 'Enredadera' },
     needs: 'Necesita',
@@ -329,11 +329,11 @@ const es = {
     hold: '¡Guárdalo en la mano!',
     good: '¡Bien hecho!',
     allDone: '¡Muy bien! Ahora practica libre',
-    title: 'Círculos disponibles',
+    title: 'Sellos disponibles',
     step: 'Paso',
     reset: 'Empezar de nuevo',
     fold: 'Minimizar',
-    unfold: 'Mostrar círculos',
+    unfold: 'Mostrar sellos',
   },
   letters: {
     script: { abc: 'Letras y números', hiragana: 'Hiragana', katakana: 'Katakana' } as Record<'abc' | 'hiragana' | 'katakana', string>,
@@ -532,10 +532,10 @@ const en: Strings = {
     lost: (level) => `You fell in battle · ${level}`,
     spotTitle: 'Want more of a challenge?',
     spotBody: 'Tap “New game” to change rivals and difficulty, or try the Horde.',
-    trainTip: 'Practise the symbols with no rivals and come back stronger.',
+    trainTip: 'Practise the seals with no rivals and come back stronger.',
     train: 'Train',
     toBattle: 'Go to battle',
-    trainAria: 'Train: practise the symbols on a scarecrow',
+    trainAria: 'Train: practise the seals on a scarecrow',
     newGame: 'New game',
     newGameAria: 'New game: choose Duel or Horde',
     picker: {
@@ -624,10 +624,10 @@ const en: Strings = {
     title: 'How to play',
     slides: [
       ['Move', 'Tap the <b>ground</b>|Your alchemist walks there'],
-      ['Draw a symbol', 'Trace the symbol to cast|A new symbol replaces the last one'],
+      ['Draw a seal', 'Trace the seal to cast|A new seal replaces the last one'],
       ['Cast it', 'Tap the <b>rival</b> to cast it|Tap your alchemist to drop it'],
     ],
-    desk: ['Trace the symbol to cast|A new symbol replaces the last one', 'Click the <b>rival</b> to cast it|Click your alchemist to drop it'],
+    desk: ['Trace the seal to cast|A new seal replaces the last one', 'Click the <b>rival</b> to cast it|Click your alchemist to drop it'],
     moveWays: {
       tap: 'Tap the <b>map</b> to walk there',
       click: 'Click the <b>map</b> to walk there',
@@ -635,10 +635,10 @@ const en: Strings = {
       keys: 'Or walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys',
     },
     close: 'Close',
-    bookButton: 'Book: symbols and how to play',
-    symbolsButton: 'Symbols',
+    bookButton: 'Book: seals and how to play',
+    symbolsButton: 'Seals',
     language: 'Language',
-    shapesTitle: 'Available symbols',
+    shapesTitle: 'Available seals',
     roles: { circle: 'Defensive wall', square: 'Earth attack', triangle: 'Fire attack', triangleDown: 'Water attack', rhombus: 'Healing', pentagram: 'Multiple earth attack', spiral: 'Snaring vine', hourglass: 'Blast', fireStar: 'Fire star', waterStar: 'Water star', blastStar: 'Explosion star' },
     names: { circle: 'Wall', square: 'Earth', triangle: 'Fire', triangleDown: 'Water', rhombus: 'Heal', pentagram: 'Star', hourglass: 'Blast', fireStar: 'Fire star', waterStar: 'Water star', blastStar: 'Explosion star', spiral: 'Vine' },
     needs: 'Needs',
@@ -720,11 +720,11 @@ const en: Strings = {
     hold: 'Hold it in your hand!',
     good: 'Well done!',
     allDone: 'Great! Now practise freely',
-    title: 'Available circles',
+    title: 'Available seals',
     step: 'Step',
     reset: 'Start over',
     fold: 'Minimise',
-    unfold: 'Show circles',
+    unfold: 'Show seals',
   },
   letters: {
     script: { abc: 'Letters and numbers', hiragana: 'Hiragana', katakana: 'Katakana' },

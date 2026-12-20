@@ -9,9 +9,9 @@ export const SITE_URL = 'https://cirquimia.pages.dev';
 const copy = {
   en: {
     title: 'Cirquimia · Become a true alchemist',
-    description: 'An alchemy duel game: master the symbols of transmutation, command fire and water and defeat rival alchemists in a miniature meadow. Free on your phone.',
+    description: 'An alchemy duel game: master the seals of transmutation, command fire and water and defeat rival alchemists in a miniature meadow. Free on your phone.',
     ogTitle: 'Cirquimia · Become a true alchemist',
-    ogDescription: 'Master the symbols of transmutation, command fire and water and defeat rival alchemists in quick duels. Free, right on your phone.',
+    ogDescription: 'Master the seals of transmutation, command fire and water and defeat rival alchemists in quick duels. Free, right on your phone.',
     ogImageAlt: 'The Cirquimia alchemist mid-duel in a low poly miniature meadow',
     jsonLd: 'Browser alchemy duel game: master transmutation, command fire and water and defeat rival alchemists in a miniature meadow.',
     genre: ['Action', 'Strategy'],
@@ -21,9 +21,9 @@ const copy = {
   },
   es: {
     title: 'Cirquimia · Conviértete en un verdadero alquimista',
-    description: 'Un juego de duelos de alquimia: domina los símbolos de la transmutación, controla el fuego y el agua y derrota a alquimistas rivales en una pradera en miniatura. Gratis en el móvil.',
+    description: 'Un juego de duelos de alquimia: domina los sellos de la transmutación, controla el fuego y el agua y derrota a alquimistas rivales en una pradera en miniatura. Gratis en el móvil.',
     ogTitle: 'Cirquimia · Conviértete en un verdadero alquimista',
-    ogDescription: 'Domina los símbolos de la transmutación, controla el fuego y el agua y derrota a alquimistas rivales en duelos rápidos. Gratis, directo en tu móvil.',
+    ogDescription: 'Domina los sellos de la transmutación, controla el fuego y el agua y derrota a alquimistas rivales en duelos rápidos. Gratis, directo en tu móvil.',
     ogImageAlt: 'El alquimista de Cirquimia en pleno duelo en una pradera low poly en miniatura',
     jsonLd: 'Juego de duelos de alquimia en el navegador: domina la transmutación, controla el fuego y el agua y derrota a alquimistas rivales en una pradera en miniatura.',
     genre: ['Acción', 'Estrategia'],
