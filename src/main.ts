@@ -408,6 +408,9 @@ if (ALBA) {
   FOCUS.ramp.value = 0.32;
 }
 const BLUR_STRENGTH = FOCUS.strength.value;
+const FOCUS_BAND = FOCUS.band.value;
+/** How much of the blur the first match keeps. */
+const LESSON_BLUR = 0.55;
 
 // The share card shows the meadow the match was won in: a square around the alchemist, copied from the
 // canvas right after a frame is drawn (the drawing buffer is not kept, so it must be read in that same task).
@@ -435,6 +438,8 @@ function takeSnapshot() {
 let tiltWanted = true;
 let tiltShift = initial.tiltShift;
 let focusY = 0.5;
+/** Half the height the sharp band is stretched by, to hold more than the alchemist. */
+let focusReach = 0;
 /** The benchmark draws the scene at a share of the resolution to see what the pixels alone cost. */
 let benchScale = 1;
 /** The blur runs on a picture this many times smaller than the scene; the benchmark sets 1 to time the full-size blur it replaced. */
@@ -1012,8 +1017,23 @@ function drawFrame(dt: number) {
   FOCUS.strength.value = blur ? BLUR_STRENGTH : 0;
   if (blur) {
     projected.copy(hero.root.position).project(camera);
-    focusY += ((projected.y + 1) / 2 - focusY) * Math.min(1, dt * 4);
+    let low = (projected.y + 1) / 2;
+    let high = low;
+    // The first match teaches who the rival is: the sharp band stretches to hold the rival as well as the alchemist,
+    // however far apart they stand, and what is left out of focus is blurred less.
+    if (tutorialMatch) {
+      for (const at of combat.rivalPositions) {
+        const y = THREE.MathUtils.clamp((projected.copy(at).project(camera).y + 1) / 2, 0, 1);
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+      }
+    }
+    const ease = Math.min(1, dt * 4);
+    focusY += ((low + high) / 2 - focusY) * ease;
+    focusReach += ((high - low) / 2 - focusReach) * ease;
     FOCUS.focus.value = focusY;
+    FOCUS.band.value = FOCUS_BAND + focusReach;
+    if (tutorialMatch) FOCUS.strength.value = BLUR_STRENGTH * LESSON_BLUR;
   }
   renderer.setRenderTarget(sceneTarget);
   renderer.render(scene, camera);
