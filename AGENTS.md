@@ -42,6 +42,17 @@ Keep the summary short, imperative and in English; put the details in the PR bod
 - The build stamps the version from `git describe --tags` (`vite.config.ts`, `__GAME_VERSION__`): `0.3.0` on a release, `0.3.0-2-gabc1234` on later builds (previews, local). `GAME_VERSION=...` overrides it.
 - Read it from `src/version.ts` (`VERSION`). On screen it only shows with `?dev`, as a small label at the bottom centre.
 
+## Vocabulary
+
+The names the owner uses. Use them in issues, PRs, docs and new comments.
+
+| Name | What it is | In the code |
+|---|---|---|
+| **Sello de transmutación** (transmutation seal) | A symbol the player draws to cast: circle, square, triangle, star, the combinations. The preferred name for what older text calls a "transmutation circle" or "círculo". | `ShapeKind` (`src/gestures.ts`), `Element` (`src/spells.ts`) |
+| **Figurama** | The small symbol traced over a fighter's head that shows which seal (or letter, in writing mode) it holds. It has a thin white edge, like the health bar, so it reads on any ground. | the "sketch": `.sketch` in `index.html`, `drawSketch`, `SKETCH_PATH` / `SKETCH_FOR` in `src/combat.ts` |
+
+Identifiers keep their current names (`sketch`, `circle`); the texts the player reads still say "círculo" until the owner asks to change them.
+
 ## Adding a new spell (circle or combination)
 
 Every new spell ships complete in the same PR. Go through this list and say in the PR body which items applied:

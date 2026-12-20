@@ -110,7 +110,7 @@ class Fighter<B extends Body = Body> {
   protected head = HEAD_HEIGHT;
   private readonly bar = document.createElement('div');
   private readonly fill = document.createElement('div');
-  /** The symbol it just stored, traced over its head in its ink so others can tell what it holds. */
+  /** The figurama: the seal it just stored, traced over its head in its ink so others can tell what it holds. */
   private readonly sketch = document.createElementNS(SVG_NS, 'svg');
   private readonly sketchPath = document.createElementNS(SVG_NS, 'path');
   /** The same trace, wider and pale, under the ink: the symbol reads over grass, water or a coat of its own colour. */
