@@ -57,6 +57,22 @@ describe('letter practice', () => {
     expect(strokesAfter('A', 0, legs, GUIDE)).toBe(2);
   });
 
+  it('takes a short stroke drawn bigger than its guide, but not one several times its size', () => {
+    // The same stroke, `k` times its size around its own middle (1 = as on the guide).
+    const longer = (c: string, stroke: number, k: number): Point[] => {
+      const s = glyphOf(c).strokes[stroke];
+      const mid = [0, 1].map((i) => (Math.min(...s.map((p) => p[i])) + Math.max(...s.map((p) => p[i]))) / 2);
+      const u = GUIDE.size / 48;
+      return s.map((p) => ({ x: GUIDE.x + (mid[0] + (p[0] - mid[0]) * k - 24) * u, y: GUIDE.y + (mid[1] + (p[1] - mid[1]) * k - 24) * u }));
+    };
+    // The A's bar, a T's top, the dots of ふ and ツ, the short first strokes of う and ラ.
+    for (const [c, stroke] of [['A', 2], ['T', 0], ['ふ', 0], ['ツ', 0], ['う', 0], ['ラ', 0]] as const) {
+      for (const k of [1.3, 1.6, 2]) expect(strokesAfter(c, stroke, longer(c, stroke, k), GUIDE), `${c} ×${k}`).toBe(stroke + 1);
+    }
+    expect(strokesAfter('A', 2, longer('A', 2, 4), GUIDE), 'A ×4').toBe(2);
+    expect(strokesAfter('T', 0, longer('T', 0, 3), GUIDE), 'T ×3').toBe(0);
+  });
+
   it('refuses half a stroke, a stroke somewhere else and a scribble', () => {
     const r = rng(13);
     for (const c of LETTERS) {
@@ -161,5 +177,9 @@ describe('kana practice', () => {
       expect(animalFor(c, 'en').name).toBe(a.name);
     }
     expect(animalFor('イ', 'es').name).toBe('イヌ');
+    // And how the name is read, in Latin letters, to show under it.
+    for (const c of KANA) expect(animalFor(c, 'es').reading, c).toMatch(/^[A-ZŌŪ][a-zāēīōū ]*$/);
+    expect(animalFor('い', 'es').reading).toBe('Inu');
+    expect(animalFor('A', 'es').reading).toBeUndefined();
   });
 });
