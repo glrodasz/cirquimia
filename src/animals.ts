@@ -2,6 +2,7 @@
 // a number calls that many little animals. They are emoji, so every device already has them.
 
 import type { Locale as Lang } from './i18n/locale';
+import { KANJI_INFO } from './kanji';
 import { romajiOf } from './letterShapes';
 
 export interface Animal {
@@ -14,6 +15,8 @@ export interface Animal {
   reading?: string;
   /** How many letters at the start of the reading are the kana just written ("I" of "Inu", "Ki" of "Kitsune"). */
   syllable?: number;
+  /** A kanji: what it means, in the game's language, after its reading. */
+  meaning?: string;
 }
 
 type Entry = [emoji: string, name: string, reading?: string];
@@ -64,6 +67,9 @@ const toKatakana = (s: string) => s.replace(/[ぁ-ゖ]/g, (c) => String.fromChar
 
 /** The animal (or animals) a letter, digit or kana calls; `lang` is the game's language (the kana's are always Japanese). */
 export function animalFor(char: string, lang: Lang): Animal {
+  // A kanji calls a picture of what it means, under the kanji itself, its reading and its meaning.
+  const kanji = KANJI_INFO[char];
+  if (kanji) return { emoji: kanji[0], name: char, count: 1, reading: kanji[1], syllable: kanji[1].length, meaning: kanji[lang === 'es' ? 2 : 3] };
   const hira = char >= 'ァ' && char <= 'ヶ' ? String.fromCharCode(char.charCodeAt(0) - KATA) : char;
   const kana = BY_KANA[hira];
   if (kana) {
@@ -148,7 +154,7 @@ export function showAnimal(animal: Animal, from: { x: number; y: number }, to: {
     const reading = document.createElement('small');
     const own = document.createElement('b');
     own.textContent = animal.reading.slice(0, animal.syllable ?? 1);
-    reading.append(own, animal.reading.slice(animal.syllable ?? 1));
+    reading.append(own, animal.reading.slice(animal.syllable ?? 1), animal.meaning ? ` · ${animal.meaning}` : '');
     name.append(reading);
   }
   box.append(name);
