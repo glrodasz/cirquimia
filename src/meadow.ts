@@ -139,15 +139,21 @@ function buildGround(seed: number, paint: GroundPaint): THREE.Mesh {
     color.copy(dark).lerp(light, patch);
     if (patch > 0.78) color.lerp(dry, (patch - 0.78) * 2.5);
     color.lerp(wet, paint.wetAt(cx, cz) * 0.3);
-    color.lerp(dirt, paint.dirtAt(cx, cz) * 0.85);
+    // Alba paints its trails in the shader (packed earth and gravel), so the facets under them stay grass.
+    if (!ALBA) color.lerp(dirt, paint.dirtAt(cx, cz) * 0.85);
     color.lerp(burnt, paint.scorchAt(cx, cz) * 0.7);
     color.offsetHSL(0, 0, (rand() - 0.5) * 0.04);
     for (let k = 0; k < 3; k++) color.toArray(colors, (i + k) * 3);
   }
   flat.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   flat.computeVertexNormals();
+  if (ALBA) {
+    const bareness = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) bareness[i] = Math.min(1, paint.dirtAt(p.getX(i), p.getZ(i)));
+    flat.setAttribute('bare', new THREE.BufferAttribute(bareness, 1));
+  }
 
-  const mesh = new THREE.Mesh(flat, lambert({ vertexColors: true }));
+  const mesh = new THREE.Mesh(flat, ALBA ? groundDetail(lambert({ vertexColors: true }), true) : lambert({ vertexColors: true }));
   mesh.receiveShadow = true;
   return mesh;
 }
