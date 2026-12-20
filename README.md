@@ -10,18 +10,18 @@
 
 [**▶ Play at cirquimia.pages.dev**](https://cirquimia.pages.dev) · [How to play](#how-to-play) · [How it works](#how-it-works) · [Architecture](#architecture) · [Quick start](#quick-start)
 
-<img src="public/og/en.jpg" alt="Cirquimia. Become a true alchemist. Master the symbols of transmutation, command fire and water and defeat rival alchemists in quick duels. Six symbols: circle, square, triangle, inverted triangle, rhombus, pentagram. Play free on your phone. cirquimia.pages.dev" width="860">
+<img src="public/og/en.jpg" alt="Cirquimia. Become a true alchemist. Master the seals of transmutation, command fire and water and defeat rival alchemists in quick duels. Six seals: circle, square, triangle, inverted triangle, rhombus, pentagram. Play free on your phone. cirquimia.pages.dev" width="860">
 
 ## Why
 
-Most phone games hide their spells behind buttons. In Cirquimia the spell *is* the gesture: you play a state alchemist dropped into a procedurally generated meadow that looks like a miniature diorama, and every attack, wall and heal comes from a symbol you draw on the screen. Sketch a square and the earth erupts under your rival; draw a circle and a stone wall rises in front of you.
+Most phone games hide their spells behind buttons. In Cirquimia the spell *is* the gesture: you play a state alchemist dropped into a procedurally generated meadow that looks like a miniature diorama, and every attack, wall and heal comes from a seal you draw on the screen. Sketch a square and the earth erupts under your rival; draw a circle and a stone wall rises in front of you.
 
 It is built for phones in portrait and plays with a mouse and keyboard too. It runs in any modern browser with WebGL 2, with no install and no account, in English and in [Spanish](https://cirquimia.pages.dev/es).
 
 | Principle | In practice |
 | --- | --- |
-| Draw to cast | A geometric recognizer reads one-stroke shapes and snaps your ink to a clean symbol. No buttons, no menus. |
-| One symbol in hand | You hold one symbol at a time; drawing a new one replaces it. No inventory, no ammo bar. |
+| Draw to cast | A geometric recognizer reads one-stroke shapes and snaps your ink to a clean seal. No buttons, no menus. |
+| One seal in hand | You hold one seal at a time; drawing a new one replaces it. No inventory, no ammo bar. |
 | A new meadow every match | Terrain, trees, ponds, campfires, ruins and rune circles are generated from a seed. |
 | The terrain matters | Fire is charged at a campfire, water at a lagoon, and rune circles boost your spells. |
 | Fast on mid-range phones | Instanced meshes (about 15 draw calls for the whole meadow), one shadow light, a two-pass post effect. |
@@ -49,12 +49,12 @@ npm run dev            # http://localhost:5173, also exposed on your LAN to test
 ## How to play
 
 1. **Tap the ground** to walk. On a desktop, walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys, or click the ground.
-2. **Draw a symbol** anywhere with one stroke. It goes straight into your hand and shows over the alchemist's head. Walls (circle) and heals (rhombus) go off at once.
-3. **Tap a target** to cast the symbol in hand. Tap the alchemist to drop it instead.
+2. **Draw a seal** anywhere with one stroke. It goes straight into your hand and shows over the alchemist's head. Walls (circle) and heals (rhombus) go off at once.
+3. **Tap a target** to cast the seal in hand. Tap the alchemist to drop it instead.
 
-Drawing a new symbol replaces the one in hand, so a square followed by a triangle leaves you holding the triangle.
+Drawing a new seal replaces the one in hand, so a square followed by a triangle leaves you holding the triangle.
 
-| Symbol | Spell | Effect |
+| Seal | Spell | Effect |
 | --- | --- | --- |
 | Circle | Muro (wall) | Raises an earth wall around you, facing where you tap; other fighters' strikes into its zone are blocked, yours go through |
 | Square | Tierra (earth) | Stone pillars erupt at the target: 20 damage |
@@ -75,8 +75,8 @@ The game is plain TypeScript on top of Three.js, with no game engine. Four piece
 | --- | --- |
 | **Strokes** (`src/pointer.ts`, `src/gestures.ts`, `src/ink.ts`) | The pointer router tells taps from drawings finger by finger (a press that wanders less than 40 px is a tap). A finished stroke is resampled, smoothed, trimmed where it runs past its start, then classified with plain geometry: radius spread and sweep for a circle, corner angles and side ratios for triangles, squares and rhombi, tip angles for the pentagram. No templates, no training. The ink then snaps to the ideal shape. |
 | **Meadow** (`src/generator.ts`, `src/features.ts`, `src/world.ts`) | From a seed the generator picks and places features per material (stone, earth, water, fire, magic, ruins) plus a trail. The world flood-fills from the spawn to measure what is walkable and drops the most blocking feature until enough of the meadow is reachable. |
-| **Combat** (`src/combat.ts`, `src/spells.ts`, `src/match.ts`) | HP, damage, the rune bonus and the rival AI. Rivals walk, dodge, heal, raise walls and draw their own symbols; their decisions live in `src/rivalMind.ts` (scene-free and tested in `tests/rivalMind.test.ts`): a rival plans one attack at a time, commits to it and casts it (a held symbol is never drawn over by a wall or a heal), and takes the free hit on a foe that stands still. Each difficulty tunes their speed, cooldowns, aim error and lead, how restless they are and how often they step out of or wall off a strike; they never walk faster than the alchemist (tuned so a player aiming at the body lands about 90 / 65 / 45 / 30 % from Fácil to Muy difícil). |
-| **Sound** (`src/audio.ts`, `src/soundButton.ts`) | Every sound is synthesized with Web Audio when it plays, so there are no audio files and no licences to track: a soft felt-marker glide that follows the pen, a chime per recognized symbol, a breath for a stroke that made none, the ground's rumble during a strike's warning, stone, flame, splash, steam and vine for each element, a wall grinding up, a clack when a wall stops a strike, a chord for healing and a short fanfare or low pair at the end. Effects are panned by their place on screen and fade with distance from the alchemist. Underneath there is no music, just a very quiet meadow: wind rising and falling in slow gusts and a bird calling every several seconds off to one side. Sound starts off: the speaker in the HUD pulses until the player first touches it, then turns everything on or off, remembered between visits (`cirquimia.sound`). |
+| **Combat** (`src/combat.ts`, `src/spells.ts`, `src/match.ts`) | HP, damage, the rune bonus and the rival AI. Rivals walk, dodge, heal, raise walls and draw their own seals; their decisions live in `src/rivalMind.ts` (scene-free and tested in `tests/rivalMind.test.ts`): a rival plans one attack at a time, commits to it and casts it (a held seal is never drawn over by a wall or a heal), and takes the free hit on a foe that stands still. Each difficulty tunes their speed, cooldowns, aim error and lead, how restless they are and how often they step out of or wall off a strike; they never walk faster than the alchemist (tuned so a player aiming at the body lands about 90 / 65 / 45 / 30 % from Fácil to Muy difícil). |
+| **Sound** (`src/audio.ts`, `src/soundButton.ts`) | Every sound is synthesized with Web Audio when it plays, so there are no audio files and no licences to track: a soft felt-marker glide that follows the pen, a chime per recognized seal, a breath for a stroke that made none, the ground's rumble during a strike's warning, stone, flame, splash, steam and vine for each element, a wall grinding up, a clack when a wall stops a strike, a chord for healing and a short fanfare or low pair at the end. Effects are panned by their place on screen and fade with distance from the alchemist. Underneath there is no music, just a very quiet meadow: wind rising and falling in slow gusts and a bird calling every several seconds off to one side. Sound starts off: the speaker in the HUD pulses until the player first touches it, then turns everything on or off, remembered between visits (`cirquimia.sound`). |
 | **Rendering** (`src/main.ts`, `src/meadow.ts`, `src/tiltShift.ts`) | A fixed camera at a 54° pitch and 24° yaw, flat-shaded Lambert materials, and a tilt-shift blur that makes the meadow read as a tabletop model. |
 
 Before the game loads, `src/gpu.ts` probes WebGL 2 and explains how to turn on hardware acceleration when the browser falls back to a software renderer.
@@ -164,13 +164,13 @@ docs/           diagrams
 | `keys.ts`, `keysHint.ts` | WASD / arrow-key walking and the keycap hint on desktop |
 | `gestures.ts` | Single-stroke shape recognizer (geometry, no templates) |
 | `ink.ts` | 2D overlay for the stroke, the shape snap and the flash |
-| `ammo.ts` | Brush-stroke symbol icons shared by the HUD, guide and tutorial |
+| `ammo.ts` | Brush-stroke seal icons shared by the HUD, guide and tutorial |
 | `aim.ts` | Reticle under the mouse showing the ground a held strike would cover |
 | `spells.ts` | Spell visuals: earth wall, pillars, fire, water, heal, star |
 | `combat.ts` | HP, damage, rune bonus, rivals in the meadow (moving, aiming, casting), win/lose |
 | `rivalMind.ts` | How a rival decides: difficulty levels, committed attacks and combinations, punishing a still foe |
 | `match.ts` | Match HUD (rivals, difficulty), end-of-match cards, restart on a new meadow |
-| `help.ts` | The book (HUD book button): symbols, the "How to play" guide and the language switch in its foot |
+| `help.ts` | The book (HUD book button): seals, the "How to play" guide and the language switch in its foot |
 | `tutorial.ts` | Interactive first-match tutorial |
 | `sourceHints.ts` | After the tutorial: the fire, then the water triangle traced over its source |
 | `gpu.ts` | WebGL 2 probe and the hardware-acceleration notice |
@@ -179,7 +179,7 @@ docs/           diagrams
 | `tiltShift.ts` | Miniature (tilt-shift) post effect |
 | `marker.ts` | Ring shown where you tap |
 | `noise.ts` | Seeded random and terrain height function |
-| `missing.ts` | A refused symbol struck through, such as fire drawn away from any campfire |
+| `missing.ts` | A refused seal struck through, such as fire drawn away from any campfire |
 
 </details>
 
@@ -193,14 +193,14 @@ docs/           diagrams
 
 ## Contributing
 
-Contributions of all sizes are welcome: bug reports, new symbols, balance tweaks, performance work, art.
+Contributions of all sizes are welcome: bug reports, new seals, balance tweaks, performance work, art.
 
 1. Open an [issue](https://github.com/glrodasz/cirquimia/issues) first for anything bigger than a small fix, so the approach is agreed before the work.
 2. Fork the repo and create a branch from `main`.
 3. Run `npm test` and `npm run build` before pushing; the build type-checks the whole project. CI runs both.
 4. Open a pull request with a short description and, for visual changes, a screenshot. The PR gets a preview deployment you can test on a phone.
 
-**Adding a symbol** touches the recognizer (`src/gestures.ts`, with a recorded stroke in `tests/strokes.ts` and a case in `tests/gestures.test.ts`), its icon (`src/ammo.ts`), its effect (`src/spells.ts` and `src/combat.ts`) and its strings in both languages (`src/i18n/index.ts`).
+**Adding a seal** touches the recognizer (`src/gestures.ts`, with a recorded stroke in `tests/strokes.ts` and a case in `tests/gestures.test.ts`), its icon (`src/ammo.ts`), its effect (`src/spells.ts` and `src/combat.ts`) and its strings in both languages (`src/i18n/index.ts`).
 
 Guidelines: keep the game fast on mid-range phones (prefer instancing, avoid extra render passes), keep it portrait-first, and keep new art in the faceted low-poly style.
 

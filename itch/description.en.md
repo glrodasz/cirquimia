@@ -1,14 +1,14 @@
 **Draw transmutation seals and duel rival alchemists in a tiny low-poly meadow.**
 
-In Cirquimia the spell *is* the gesture. You are a state alchemist dropped into a procedurally generated meadow that looks like a tabletop diorama, and every attack, wall and heal comes from a symbol you draw with one stroke. Sketch a square and the earth erupts under your rival; draw a circle and a stone wall rises in front of you.
+In Cirquimia the spell *is* the gesture. You are a state alchemist dropped into a procedurally generated meadow that looks like a tabletop diorama, and every attack, wall and heal comes from a seal you draw with one stroke. Sketch a square and the earth erupts under your rival; draw a circle and a stone wall rises in front of you.
 
 ### How to play
 
 1. **Walk:** WASD or the arrows (or click the ground). On a phone, tap the ground or use the stick.
-2. **Draw a symbol** anywhere with one stroke. It goes into your hand.
+2. **Draw a seal** anywhere with one stroke. It goes into your hand.
 3. **Click or tap a target** to cast it.
 
-| Symbol | Spell |
+| Seal | Spell |
 | --- | --- |
 | Circle | Stone wall that blocks strikes |
 | Square | Earth: stone pillars erupt under the target |

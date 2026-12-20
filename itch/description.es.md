@@ -1,14 +1,14 @@
 **Dibuja sellos de transmutación y enfréntate a alquimistas rivales en una pequeña pradera low-poly.**
 
-En Cirquimia el hechizo *es* el gesto. Eres un alquimista estatal en una pradera generada al azar que parece una maqueta de mesa, y cada ataque, muro y curación sale de un símbolo que dibujas de un solo trazo. Dibuja un cuadrado y la tierra estalla bajo tu rival; dibuja un círculo y se levanta un muro de piedra frente a ti.
+En Cirquimia el hechizo *es* el gesto. Eres un alquimista estatal en una pradera generada al azar que parece una maqueta de mesa, y cada ataque, muro y curación sale de un sello que dibujas de un solo trazo. Dibuja un cuadrado y la tierra estalla bajo tu rival; dibuja un círculo y se levanta un muro de piedra frente a ti.
 
 ### Cómo se juega
 
 1. **Camina:** WASD o las flechas (o haz clic en el suelo). En el móvil, toca el suelo o usa el joystick.
-2. **Dibuja un símbolo** en cualquier parte, de un solo trazo. Queda en tu mano.
+2. **Dibuja un sello** en cualquier parte, de un solo trazo. Queda en tu mano.
 3. **Haz clic o toca un objetivo** para lanzarlo.
 
-| Símbolo | Hechizo |
+| Sello | Hechizo |
 | --- | --- |
 | Círculo | Muro de piedra que detiene ataques |
 | Cuadrado | Tierra: columnas de piedra bajo el objetivo |

@@ -14,7 +14,7 @@ PRs are **squash-merged**, so the PR title becomes the commit on `main`. The `PR
 
 | Type | Use it for | Version bump |
 |---|---|---|
-| `feat` | Something new for the player: a mechanic, a transmutation circle, a combination, a mode, a screen | minor (0.**x**.0) |
+| `feat` | Something new for the player: a mechanic, a transmutation seal, a combination, a mode, a screen | minor (0.**x**.0) |
 | `fix` | A bug fix or a small polish of something that already exists | patch (0.0.**x**) |
 | `perf` | Faster or lighter, same behaviour | patch |
 | `refactor`, `style`, `docs`, `test`, `build`, `ci`, `chore` | Anything that does not change the game for the player | none |
@@ -51,7 +51,7 @@ Every new spell ships complete in the same PR. Go through this list and say in t
 3. **Aim reticle** (`src/aim.ts` `aimMarks`) for anything cast at a target.
 4. **Icons**: the hand/book glyph in `src/ammo.ts` and the sketch over a fighter's head (`SKETCH_PATH` / `SKETCH_FOR` in `src/combat.ts`).
 5. **Sound** (`src/audio.ts`, the `switch` on the element): reuse a clip or synth that fits.
-6. **Book**: the Símbolos index in `src/help.ts` (a symbol in `SHAPES`, a combination in the combinations list), its name in `t.help.roles` / `t.help.names` for **both** languages (`src/i18n/index.ts`), and the `.fig` colour in `index.html`. The book never shows numbers.
+6. **Book**: the Sellos index in `src/help.ts` (a seal in `SHAPES`, a combination in the combinations list), its name in `t.help.roles` / `t.help.names` for **both** languages (`src/i18n/index.ts`), and the `.fig` colour in `index.html`. The book never shows numbers.
 7. **Training**: a step in the guide loop (`STEPS` in `src/guides.ts`, the strokes in drawing order) so it gets a box on the "Sellos disponibles" checklist; new single strokes also need a guide line and the `t.guides.draw` text.
 8. **Rivals** (`src/rivalMind.ts`): a `Tuning` chance per level if rivals may cast it (Fácil never combines).
 9. **Tests**: recognition or merge (`tests/gestures.test.ts`), the reticle (`tests/aim.test.ts`), and the rival tuning (`tests/rivalMind.test.ts`) when it applies.
