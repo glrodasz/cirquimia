@@ -143,7 +143,7 @@ export function showAnimal(animal: Animal, from: { x: number; y: number }, to: {
   name.append(first, animal.name.slice(1));
   name.style.left = `${Math.min(Math.max(to.x, 90), innerWidth - 90)}px`;
   // Over the animals, so the scarecrow rocking under them stays in sight.
-  name.style.top = `${Math.max(64, to.y - (rows - 1) * step - size * 0.62 - 44)}px`;
+  name.style.top = `${Math.max(64, to.y - (rows - 1) * step - size * 0.62 - 44 - (animal.meaning ? 18 : 0))}px`; // a kanji's card is a line taller
   name.animate([{ opacity: 0, transform: 'translate(-50%, 6px) scale(.8)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }], {
     duration: 260,
     delay: RUN * 0.8,
@@ -154,8 +154,15 @@ export function showAnimal(animal: Animal, from: { x: number; y: number }, to: {
     const reading = document.createElement('small');
     const own = document.createElement('b');
     own.textContent = animal.reading.slice(0, animal.syllable ?? 1);
-    reading.append(own, animal.reading.slice(animal.syllable ?? 1), animal.meaning ? ` · ${animal.meaning}` : '');
+    reading.append(own, animal.reading.slice(animal.syllable ?? 1));
     name.append(reading);
+    // A kanji's meaning has its own line, under the reading.
+    if (animal.meaning) {
+      const meaning = document.createElement('small');
+      meaning.className = 'meaning';
+      meaning.textContent = animal.meaning;
+      name.append(meaning);
+    }
   }
   box.append(name);
   document.body.append(box);
