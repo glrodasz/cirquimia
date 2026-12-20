@@ -48,6 +48,13 @@ const boxSize = () => (touch() ? Math.round(Math.max(BOX, Math.min(260, innerWid
 const sourceSize = () => (touch() ? Math.round(BOX_AT_SOURCE * 1.45) : BOX_AT_SOURCE);
 const EDGE = 44; // px from the screen edge for the arrow to an off-screen source
 
+// At checklist size a fire or water star is the plain star, so its box carries the element in a corner.
+const mark = (element: 'fire' | 'water', d: string) => `<svg class="el ${element}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ELEMENT_MARK: Partial<Record<Drill, string>> = {
+  fireStar: mark('fire', 'M12.6 2.2c.5 3.1-1 4.9-2.7 6.7C8.2 10.7 6 12.8 6 16a6 6 0 0 0 12 0c0-2.3-.9-4.1-2-5.4-.3 1.4-1 2.3-2 2.7.7-3.7-.2-8.2-1.4-11.1z'),
+  waterStar: mark('water', 'M12 2.6C9.2 7 5.6 10.6 5.6 14.8a6.4 6.4 0 0 0 12.8 0C18.4 10.6 14.8 7 12 2.6z'),
+};
+
 /** The ideal stroke in a 48×48 box, the way a hand draws it: from the dot, round, a little past the start. */
 function guideLine(kind: GuideShape): Pt[] {
   if (kind === 'circle') return arc(24, 24, 15, -2.3, -2.3 + Math.PI * 2.12);
@@ -174,7 +181,7 @@ export class Guides {
     title.textContent = t.guides.title;
     this.boxes.className = 'boxes';
     this.boxes.setAttribute('aria-hidden', 'true');
-    this.boxes.innerHTML = STEPS.map((s) => `<li data-id="${s.id}">${shapeIcon(s.result, true)}</li>`).join('');
+    this.boxes.innerHTML = STEPS.map((s) => `<li data-id="${s.id}">${shapeIcon(s.result, true)}${ELEMENT_MARK[s.id] ?? ''}</li>`).join('');
     const reset = this.button('reset', t.guides.reset, '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 3.5V8h4.5"/>', () => this.restart());
     reset.hidden = true;
     this.reset = reset;
