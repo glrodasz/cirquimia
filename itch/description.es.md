@@ -1,4 +1,4 @@
-**Dibuja círculos de transmutación y enfréntate a alquimistas rivales en una pequeña pradera low-poly.**
+**Dibuja sellos de transmutación y enfréntate a alquimistas rivales en una pequeña pradera low-poly.**
 
 En Cirquimia el hechizo *es* el gesto. Eres un alquimista estatal en una pradera generada al azar que parece una maqueta de mesa, y cada ataque, muro y curación sale de un símbolo que dibujas de un solo trazo. Dibuja un cuadrado y la tierra estalla bajo tu rival; dibuja un círculo y se levanta un muro de piedra frente a ti.
 

@@ -2,7 +2,7 @@
 
 # Cirquimia
 
-**Draw transmutation circles with your finger and duel rival alchemists in a tiny low-poly meadow, free in the browser.**
+**Draw transmutation seals with your finger and duel rival alchemists in a tiny low-poly meadow, free in the browser.**
 
 [![Deploy](https://github.com/glrodasz/cirquimia/actions/workflows/deploy.yml/badge.svg)](https://github.com/glrodasz/cirquimia/actions/workflows/deploy.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![Three.js](https://img.shields.io/badge/built%20with-Three.js-000000?logo=three.js)](https://threejs.org/) [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/) [![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)](https://vite.dev/)
 
@@ -208,4 +208,4 @@ Guidelines: keep the game fast on mid-range phones (prefer instancing, avoid ext
 
 [MIT](LICENSE) © 2026 Guillermo Rodas.
 
-Created by [@glrodasz](https://github.com/glrodasz). The alchemist and the transmutation-circle mechanic are inspired by classic alchemy fantasy; all art is original. The Alegreya typeface is licensed under the SIL Open Font License.
+Created by [@glrodasz](https://github.com/glrodasz). The alchemist and the transmutation-seal mechanic are inspired by classic alchemy fantasy; all art is original. The Alegreya typeface is licensed under the SIL Open Font License.

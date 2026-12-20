@@ -20,7 +20,7 @@ Everything the itch.io page needs, next to the game build.
    - **Automatically start on page load** off (a click to launch also unlocks sound).
    - **Enable scrollbars** off. SharedArrayBuffer support: off (not needed).
 4. **Details:**
-   - Short description: *Draw transmutation circles and duel rival alchemists in a tiny low-poly meadow.*
+   - Short description: *Draw transmutation seals and duel rival alchemists in a tiny low-poly meadow.*
    - Classification: Games · Release status: **In development** · Pricing: **No payments** (free).
    - Genre: **Action**. Tags: `alchemy`, `drawing`, `gestures`, `low-poly`, `procedural-generation`, `touch`, `magic`, `3d`, `browser`.
    - Inputs: Mouse, Keyboard, Touchscreen. Languages: English, Spanish.

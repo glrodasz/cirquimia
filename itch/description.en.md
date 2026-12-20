@@ -1,4 +1,4 @@
-**Draw transmutation circles and duel rival alchemists in a tiny low-poly meadow.**
+**Draw transmutation seals and duel rival alchemists in a tiny low-poly meadow.**
 
 In Cirquimia the spell *is* the gesture. You are a state alchemist dropped into a procedurally generated meadow that looks like a tabletop diorama, and every attack, wall and heal comes from a symbol you draw with one stroke. Sketch a square and the earth erupts under your rival; draw a circle and a stone wall rises in front of you.
 
