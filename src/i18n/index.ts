@@ -137,11 +137,9 @@ const es = {
     picker: {
       title: 'Nuevo juego',
       duel: 'Duelo',
-      duelBody: 'Contra la computadora: tú contra uno, dos, tres o cuatro alquimistas.',
       rivals: 'Rivales',
       level: 'Dificultad',
       horde: 'Horda',
-      hordeBody: 'Tú solo contra oleadas de golems de piedra que atacan con tierra.',
       waves: 'Oleadas de 1, 2, 3, 5, 8… golems',
       playDuel: 'Jugar Duelo',
       playHorde: 'Jugar Horda',
@@ -543,11 +541,9 @@ const en: Strings = {
     picker: {
       title: 'New game',
       duel: 'Duel',
-      duelBody: 'Against the computer: you against one to four alchemists.',
       rivals: 'Rivals',
       level: 'Difficulty',
       horde: 'Horde',
-      hordeBody: 'You alone against waves of stone golems that strike with earth.',
       waves: 'Waves of 1, 2, 3, 5, 8… golems',
       playDuel: 'Play Duel',
       playHorde: 'Play Horde',

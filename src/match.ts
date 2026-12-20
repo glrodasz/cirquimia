@@ -303,7 +303,6 @@ export function mountMatchControls(match: MatchControls) {
     `<h2 id="newgame-title">${p.title}</h2>` +
     `<div class="modes">` +
     `<section class="mode duel" aria-labelledby="newgame-duel"><div class="head"><span class="disc">${rivalsIcon(2)}</span><h3 id="newgame-duel">${p.duel}</h3></div>` +
-    `<p>${p.duelBody}</p>` +
     `<div class="field"><span class="label">${p.rivals}</span><div class="opts" role="group" aria-label="${p.rivals}">` +
     [1, 2, 3, 4].map((n) => choice('rivals', String(n), `${rivalsIcon(n)}<span>${n}</span>`, t.rank.rivals(n))).join('') +
     `</div></div>` +
@@ -312,7 +311,6 @@ export function mountMatchControls(match: MatchControls) {
     `</div></div>` +
     `<button type="button" class="play" data-play="duel">${p.playDuel}</button></section>` +
     `<section class="mode horde" aria-labelledby="newgame-horde"><div class="head"><span class="disc">${hordeIcon()}</span><h3 id="newgame-horde">${p.horde}</h3></div>` +
-    `<p>${p.hordeBody}</p>` +
     `<p class="waves">${p.waves}</p>` +
     `<button type="button" class="play" data-play="horde">${p.playHorde}</button></section>` +
     `<section class="mode abc" aria-labelledby="newgame-abc"><div class="head"><span class="disc">${lettersIcon()}</span><h3 id="newgame-abc">${p.abc}</h3></div>` +
