@@ -14,9 +14,12 @@ export function setDetailLite(on: boolean) {
  * The vertex colours give the broad zones (straw, trail, scorch, shore); on top of them go dark soil showing through
  * in patches, dry-stalk streaks, fine grain and, on bare ground (the `bare` vertex attribute), gravel. The same grain
  * tilts the normal, so the hard sun picks it out as relief.
+ *
+ * `trailOnly` (the Alba look): the grass keeps its flat colour untouched and only the worn ground (`bare`) gets the
+ * treatment, laid over it as packed earth with a ragged edge, the same grain and the same gravel.
  */
-export function groundDetail<M extends THREE.Material>(mat: M): M {
-  mat.defines = { ...mat.defines, GROUND_DETAIL: '', FINE_FROM: '1.5', FINE_TO: '3.0', ...(lite ? { DETAIL_LITE: '' } : {}) };
+export function groundDetail<M extends THREE.Material>(mat: M, trailOnly = false): M {
+  mat.defines = { ...mat.defines, GROUND_DETAIL: '', FINE_FROM: '1.5', FINE_TO: '3.0', ...(lite ? { DETAIL_LITE: '' } : {}), ...(trailOnly ? { TRAIL_ONLY: '' } : {}) };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, FOCUS);
     shader.vertexShader = shader.vertexShader
@@ -76,11 +79,34 @@ export function groundDetail<M extends THREE.Material>(mat: M): M {
           vec2 gp = vGroundPos.xz;
           float macro = gNoise( gp * 0.55 ) * 0.6 + gNoise( gp * 1.7 + 11.0 ) * 0.4;
           float mid = gNoise( gp * 5.0 ) * 0.6 + gNoise( gp * 12.0 ) * 0.4;
+          groundSlope = vec2( 0.0 );
+          groundRelief = 0.0;
+          #ifdef TRAIL_ONLY
+          // The trail's edge frays into the grass instead of following the facets.
+          float trail = smoothstep( 0.3, 0.52, vBare + ( mid - 0.5 ) * 0.4 + ( macro - 0.5 ) * 0.15 );
+          if ( trail > 0.0 ) {
+            float h = gRelief( gp );
+            groundRelief = h;
+            vec3 earth = vec3( 0.275, 0.195, 0.112 ) * ( 0.8 + macro * 0.4 ) * ( 0.8 + h * 0.4 );
+            // Damp, darker soil along the middle of the wear.
+            earth *= 1.0 - smoothstep( 0.55, 0.75, macro * 0.6 + mid * 0.4 ) * 0.3;
+            diffuseColor.rgb = mix( diffuseColor.rgb, earth, trail * 0.92 );
+            #ifndef DETAIL_LITE
+            float fine = ( 1.0 - smoothstep( FINE_FROM, FINE_TO, blurAmount( gl_FragCoord.y / viewHeight ) ) ) * trail;
+            if ( fine > 0.0 ) {
+              float e = 0.012;
+              groundSlope = vec2( gRelief( gp + vec2( e, 0.0 ) ) - h, gRelief( gp + vec2( 0.0, e ) ) - h ) / e * fine;
+              vec2 stone = gGravel( gp * 13.0 ) * smoothstep( 0.35, 0.7, vBare + ( mid - 0.5 ) * 0.5 );
+              vec3 stoneCol = mix( vec3( 0.1, 0.1, 0.11 ), vec3( 0.36, 0.36, 0.35 ), stone.y * stone.y );
+              diffuseColor.rgb = mix( diffuseColor.rgb, stoneCol, stone.x * 0.9 * fine );
+            }
+            #endif
+          }
+          #else
           // Dark soil shows through the straw in ragged patches, more of it where the ground is worn.
           float soil = smoothstep( 0.52, 0.7, macro * 0.7 + mid * 0.3 + vBare * 0.12 );
           diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.42, 0.33, 0.24 ), soil * 0.75 );
           float h = gRelief( gp );
-          groundSlope = vec2( 0.0 );
           groundRelief = h;
           // Straw catches the light on its tips and is dark between the stalks.
           diffuseColor.rgb *= 0.62 + h * 0.8;
@@ -97,6 +123,7 @@ export function groundDetail<M extends THREE.Material>(mat: M): M {
             diffuseColor.rgb = mix( diffuseColor.rgb, stoneCol, stone.x * 0.9 * fine );
           }
           #endif
+          #endif
         }`,
       )
       .replace(
@@ -105,7 +132,7 @@ export function groundDetail<M extends THREE.Material>(mat: M): M {
         normal = normalize( normal - ( viewMatrix * vec4( groundSlope.x, 0.0, groundSlope.y, 0.0 ) ).xyz * 0.022 );`,
       );
   };
-  const key = `ground-detail-${lite}`;
+  const key = `ground-detail-${lite}-${trailOnly}`;
   mat.customProgramCacheKey = () => key;
   return mat;
 }
@@ -201,13 +228,18 @@ export function surfaceDetail<M extends THREE.Material>(mat: M, scale: number, a
 }
 
 /**
- * Pond water for the Diorama look, patched into Lambert: dark and clear in the middle, pale green shallows, a thin
+ * Pond water for the Diorama and Alba looks (each with its own `tint`), patched into Lambert: dark and clear in the middle, pale shallows, a thin
  * wet line at the shore, slow ripples that tilt the normal and small sun glints that drift. `uv` is the disc's own
  * (centre at 0.5), `time` is advanced by the caller.
  */
-export function waterSurface<M extends THREE.Material>(mat: M): { mat: M; time: { value: number } } {
+type Rgb = readonly [number, number, number];
+const MURKY = { shallow: [0.22, 0.36, 0.3], deep: [0.03, 0.13, 0.19], foam: [0.6, 0.68, 0.62] } as const;
+
+export function waterSurface<M extends THREE.Material>(mat: M, tint: { shallow: Rgb; deep: Rgb; foam: Rgb } = MURKY): { mat: M; time: { value: number } } {
   const time = { value: 0 };
-  mat.defines = { ...mat.defines, WATER_SURFACE: '', USE_UV: '' };
+  const vec3 = (c: Rgb) => `vec3( ${c.map((v) => v.toFixed(3)).join(', ')} )`;
+  const tints = { WATER_SHALLOW: vec3(tint.shallow), WATER_DEEP: vec3(tint.deep), WATER_FOAM: vec3(tint.foam) };
+  mat.defines = { ...mat.defines, WATER_SURFACE: '', USE_UV: '', ...tints };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.waterTime = time;
     shader.vertexShader = shader.vertexShader
@@ -247,13 +279,13 @@ export function waterSurface<M extends THREE.Material>(mat: M): { mat: M; time: 
           waterSlope = vec2( wRipple( wp + vec2( e, 0.0 ) ) - h, wRipple( wp + vec2( 0.0, e ) ) - h ) / e;
           // The bottom shows through near the shore and is lost in the middle.
           float depth = 1.0 - smoothstep( 0.35, 1.0, edge + ( h - 0.5 ) * 0.12 );
-          vec3 shallow = vec3( 0.22, 0.36, 0.3 );
-          vec3 deep = vec3( 0.03, 0.13, 0.19 );
+          vec3 shallow = WATER_SHALLOW;
+          vec3 deep = WATER_DEEP;
           diffuseColor.rgb = mix( shallow, deep, depth );
           // Pebbles and weed on the bottom, only where it is shallow.
           diffuseColor.rgb *= 1.0 - ( 1.0 - depth ) * smoothstep( 0.45, 0.7, wNoise( wp * 16.0 ) ) * 0.35;
           float foam = smoothstep( 0.93, 0.99, edge + ( wNoise( wp * 9.0 + waterTime * 0.2 ) - 0.5 ) * 0.08 );
-          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.6, 0.68, 0.62 ), foam * 0.5 );
+          diffuseColor.rgb = mix( diffuseColor.rgb, WATER_FOAM, foam * 0.5 );
           diffuseColor.a = mix( 0.82, 0.96, depth );
           // Sky caught on the ripple crests, and a scatter of sharp sun glints.
           diffuseColor.rgb += vec3( 0.2, 0.27, 0.32 ) * smoothstep( 0.5, 0.85, h ) * 0.22;
@@ -271,6 +303,7 @@ export function waterSurface<M extends THREE.Material>(mat: M): { mat: M; time: 
         totalEmissiveRadiance += vec3( 1.2, 1.18, 1.1 ) * waterGlint;`,
       );
   };
-  mat.customProgramCacheKey = () => 'water-surface';
+  const key = `water-surface-${JSON.stringify(tints)}`;
+  mat.customProgramCacheKey = () => key;
   return { mat, time };
 }

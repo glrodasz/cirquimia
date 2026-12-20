@@ -718,6 +718,11 @@ export class Combat {
     for (const f of [this.hero, ...this.rivals]) if (f.hp < MAX_HP) f.heal(MAX_HP - f.hp, this.camera);
   }
 
+  /** Where every rival still standing is. */
+  get rivalPositions(): THREE.Vector3[] {
+    return this.rivals.filter((r) => !r.down).map((r) => r.position);
+  }
+
   get rivalCount() {
     return this.count;
   }

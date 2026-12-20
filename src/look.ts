@@ -1,19 +1,21 @@
 import * as THREE from 'three';
 
 /**
- * Visual style of the meadow. "Diorama" is the game's look: a photographed scale model (textured ground, hard sun, deep shadows, a narrow focus
+ * Visual style of the meadow. "Alba" (below) is the game's look. "Diorama" is a photographed scale model (textured ground, hard sun, deep shadows, a narrow focus
  * band). "Bruma" is the earlier flat-shaded low-poly look; "Glade" is an experiment towards a warm,
  * painterly diorama (golden low sun, soft long shadows, lush grass tufts, wildflowers, fluffy crowns).
- * Picked with ?look=diorama|glade|bruma, then the last choice; switching reloads the page.
+ * "Alba" sits between the two: Bruma's faceted low-poly meadow and cool, clean colours, seen through Diorama's lens
+ * (thin focus band, wide blur), under a lower sun with deeper shadows, with Diorama's living water and fire glow.
+ * Picked with ?look=diorama|alba|glade|bruma, then the last choice; switching reloads the page.
  */
-export type LookName = 'bruma' | 'glade' | 'diorama';
+export type LookName = 'bruma' | 'glade' | 'diorama' | 'alba';
 
-const isLook = (v: string | null): v is LookName => v === 'bruma' || v === 'glade' || v === 'diorama';
+const isLook = (v: string | null): v is LookName => v === 'bruma' || v === 'glade' || v === 'diorama' || v === 'alba';
 
-// Renamed when Diorama became the default: a look saved before that (often Bruma, the old default) is forgotten,
-// so everyone starts on Diorama and only a choice made since then is kept.
-const STORE = 'cirquimia.look.v2';
-const DEFAULT: LookName = 'diorama';
+// Renamed whenever the default changes (Diorama, then Alba): a look saved before that is forgotten, so everyone
+// starts on the new default and only a choice made since then is kept.
+const STORE = 'cirquimia.look.v3';
+const DEFAULT: LookName = 'alba';
 
 function pick(): LookName {
   const fromUrl = new URLSearchParams(location.search).get('look');
@@ -29,6 +31,7 @@ function pick(): LookName {
 export const LOOK: LookName = pick();
 export const GLADE = LOOK === 'glade';
 export const DIORAMA = LOOK === 'diorama';
+export const ALBA = LOOK === 'alba';
 /** Both experiments share the richer geometry: smooth ground, grass tufts, puffed crowns, rounded stones. */
 export const RICH = GLADE || DIORAMA;
 

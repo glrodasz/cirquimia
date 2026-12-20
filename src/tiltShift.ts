@@ -9,7 +9,7 @@ import * as THREE from 'three';
  *   scene -> shrink (half size) -> horizontal blur -> vertical blur -> final pass (full size, to the canvas)
  *
  * The final pass also adds the bloom, colour-grades the look (GRADE: Glade's warm shadows and vignette;
- * GRADE_DIORAMA: the faded print with film grain) and applies the renderer's tone mapping and output colour space.
+ * GRADE_DIORAMA: the faded print with film grain; GRADE_ALBA: a touch more colour and a light vignette) and applies the renderer's tone mapping and output colour space.
  */
 
 const VERTEX = /* glsl */ `
@@ -168,6 +168,16 @@ export function finalShader() {
           float grain = fract(sin(dot(vUv * 913.0 + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
           d *= 1.0 + grain * 0.07;
           gl_FragColor.rgb = max(d, 0.0);
+        #endif
+        #ifdef GRADE_ALBA
+          vec3 a = gl_FragColor.rgb;
+          float al = dot(a, vec3(0.2126, 0.7152, 0.0722));
+          // Clean print: slightly richer colour, cool shadows against warm lights, a light vignette, no grain.
+          a = mix(vec3(al), a, 1.08);
+          a *= mix(vec3(0.97, 0.99, 1.03), vec3(1.02, 1.0, 0.97), smoothstep(0.02, 0.5, al));
+          vec2 av = vUv - 0.5;
+          a *= 1.0 - dot(av, av) * 0.38;
+          gl_FragColor.rgb = max(a, 0.0);
         #endif
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
