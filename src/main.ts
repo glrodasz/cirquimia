@@ -171,6 +171,7 @@ const tutorial = new Tutorial({
   },
 });
 combat.spar(!tutorial.done);
+document.body.classList.toggle('lesson', !tutorial.done);
 // The tutorial's meadows have no rune circles: a wall drawn in one would be refused mid-lesson. Training's have none
 // either, so the meadow stays quiet around the guides.
 world.noRunes = () => !tutorial.done || world.requiredBy() === 'training';
@@ -1109,6 +1110,8 @@ renderer.setAnimationLoop((time) => {
   ink.hints = !letters.active;
   // No stick or keycaps there, and the sheet of letters takes the bottom of the screen (index.html).
   document.body.classList.toggle('letters-on', letters.active);
+  // The tutorial keeps the top of the screen to itself: only the sound button stays, until its last lesson or the skip.
+  document.body.classList.toggle('lesson', !tutorial.done);
   letterPractice(letters.active);
   combat.heroBarless = letters.active;
   matchTimer.update();
