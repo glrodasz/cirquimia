@@ -56,6 +56,24 @@ preview), so Pages picks it up on each deploy and the dashboard's bindings are r
 
 Without the binding the game still works and the victory card says the leaderboard is unavailable.
 
+## Rate limits
+
+Opening runs (60) and saving scores (20) are counted in D1, per hashed address and 10 minutes. Everything else is
+limited in `src/leaderboard/limit.ts` without touching D1, also per address and 10 minutes; over it the answer is a
+429 with `Retry-After`:
+
+| Request | Limit | Edge cache |
+|---|---|---|
+| `GET /api/scores` | 300 | the public board (no `mine`), 10 s; cached answers do not count |
+| `PATCH /api/scores` | 60 | no |
+| `POST /api/shares` | 40 | no |
+| `GET /s/<id>`, `/s/<id>.jpg` | 300 together | cards, 1 day, once their hour of uploads is over; cached answers do not count |
+
+Limits of this approach: the cache is per data centre and the counts live in each running instance's memory, so they
+restart with it and a script spread over many addresses gets more. They protect D1, not the Functions quota (100,000
+requests a day on the free plan): a blocked or cached request still runs the Function. Only a WAF rule stops
+requests before that, and it needs a domain of our own, because `pages.dev` is Cloudflare's zone.
+
 ## Moderation
 
 D1 → cirquimia → Console: `DELETE FROM scores WHERE id = 123;` (or `WHERE initials = 'XXXX'`).
