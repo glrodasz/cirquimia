@@ -8,6 +8,7 @@
  */
 import { classifyDevice, type DeviceHints } from './device';
 import { newShareId } from './shareId';
+import { fromEdge, toEdge, tooMany } from './limit';
 import { validSeed } from './challengeLink';
 import { isDeviceFilter, ANONYMOUS_INITIALS, dayOf, monthStart, weekStart, hordeScore, isBoardMode, isDifficulty, plausible, plausibleHorde, scoreFor, validInitials, MIN_RIVALS, MAX_RIVALS, type BoardMode } from './score';
 
@@ -350,6 +351,8 @@ export async function submitScore(ctx: Ctx): Promise<Response> {
  * fresh. One row written, and only when the name really changes.
  */
 export async function renameScore(ctx: Ctx): Promise<Response> {
+  const busy = tooMany(ctx.request, 'rename');
+  if (busy) return busy;
   const s = await setup(ctx);
   if (!s) return fail('unavailable', 503);
   const { db } = s;
@@ -396,7 +399,6 @@ export function parseMine(raw: string | null): number[] {
 export async function listScores(ctx: Ctx): Promise<Response> {
   const s = ctx.env.DB;
   if (!s) return fail('unavailable', 503);
-  await ensureSchema(s);
   const url = new URL(ctx.request.url);
   const asked = url.searchParams.get('period');
   const period: Period = (PERIODS as readonly string[]).includes(asked ?? '') ? (asked as Period) : 'today';
@@ -414,6 +416,13 @@ export async function listScores(ctx: Ctx): Promise<Response> {
   // Only phones, tablets or computers; leaving `device` out (or `all`) keeps every score.
   const askedDevice = url.searchParams.get('device');
   const kind = isDeviceFilter(askedDevice) && askedDevice !== 'all' ? askedDevice : null;
+  // Only known values in the key, so made-up parameters cannot dodge the cache. A board with `me` is the player's own.
+  const shared = mine.length ? null : `${url.origin}/api/scores?period=${period}&mode=${mode}&device=${kind ?? 'all'}`;
+  const hit = shared && (await fromEdge(shared));
+  if (hit) return hit;
+  const busy = tooMany(ctx.request, 'board');
+  if (busy) return busy;
+  await ensureSchema(s);
   const where = `mode = ? AND ${when}${kind ? ' AND category = ?' : ''}`;
   const args = [mode, ...whenArgs, ...(kind ? [kind] : [])];
   const columns = 'id, initials, score, duration_ms, damage, rivals, difficulty, category, created_at, mode, wave, kills';
@@ -436,7 +445,8 @@ export async function listScores(ctx: Ctx): Promise<Response> {
       me = { rank: (above?.n ?? 0) + 1, entry: entry(best) };
     }
   }
-  return json({ period, mode, day, entries: results.map(entry), me }, 200, mine.length ? 'private, max-age=10' : 'public, max-age=10');
+  const res = json({ period, mode, day, entries: results.map(entry), me }, 200, mine.length ? 'private, max-age=10' : 'public, max-age=10');
+  return shared ? toEdge(shared, res) : res;
 }
 
 /** Any error becomes a plain 500 the game can show as "ranking unavailable". */

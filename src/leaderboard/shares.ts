@@ -17,6 +17,7 @@ import type { Difficulty } from '../combat';
 import { dayOf, monthStart, isDifficulty, validInitials, formatTime } from './score';
 import { ensureSchema, fail, json, setup, type Ctx, type D1Database } from './server';
 import { ID_PATTERN } from './shareId';
+import { fromEdge, toEdge, tooMany } from './limit';
 import { CHALLENGE_PARAM, challengeValue } from './challengeLink';
 
 /** The card is a 1200×630 JPEG, usually 80–150 KB; anything far larger is not ours. */
@@ -31,6 +32,8 @@ export const CARD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const isJpeg = (b: Uint8Array) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
 export async function uploadCard(ctx: Ctx): Promise<Response> {
+  const busy = tooMany(ctx.request, 'upload');
+  if (busy) return busy;
   const s = await setup(ctx);
   if (!s) return fail('unavailable', 503);
   const length = Number(ctx.request.headers.get('Content-Length') ?? 0);
@@ -193,18 +196,25 @@ export async function serveShare(ctx: Ctx, param: string): Promise<Response> {
   const isImage = param.endsWith('.jpg');
   const id = isImage ? param.slice(0, -4) : param;
   if (!db || !ID_PATTERN.test(id)) return notFound(origin);
+  const cardKey = `${origin}/s/${id}.jpg`;
+  const hit = isImage && (await fromEdge(cardKey));
+  if (hit) return hit;
+  const busy = tooMany(ctx.request, 'share');
+  if (busy) return busy;
   await ensureSchema(db);
   if (isImage) {
     const row = await db
-      .prepare('SELECT i.image, s.locale FROM scores s LEFT JOIN share_images i ON i.share_id = s.share_id WHERE s.share_id = ?')
+      .prepare('SELECT i.image, s.locale, s.created_at FROM scores s LEFT JOIN share_images i ON i.share_id = s.share_id WHERE s.share_id = ?')
       .bind(id)
-      .first<{ image: ArrayBuffer | number[] | null; locale: string | null }>();
+      .first<{ image: ArrayBuffer | number[] | null; locale: string | null; created_at: number }>();
     if (!row) return new Response('Not found', { status: 404 });
     // A pruned card (pruneCards): previews that ask for it again get the game's own picture.
     if (!row.image) return Response.redirect(`${origin}/og/${isLocale(row.locale) ? row.locale : 'en'}.jpg`, 302);
-    return new Response(new Uint8Array(row.image as ArrayBuffer), {
+    const card = new Response(new Uint8Array(row.image as ArrayBuffer), {
       headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' },
     });
+    // Until the upload window closes a rename can still replace the card.
+    return Date.now() - row.created_at > UPLOAD_TTL_MS ? toEdge(cardKey, card) : card;
   }
   const row = await db
     .prepare(
